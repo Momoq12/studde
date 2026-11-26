@@ -160,29 +160,18 @@ h3 { font-weight: 700; font-size: 1rem; line-height: 1.35; }
 .card-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 16px; }
 .card-heading h2 { min-width: 0; }
 .card-heading .button { flex-shrink: 0; }
-.dial {
-  --progress: 0%;
-  --dial-fill: var(--accent);
-  --dial-rim: #aebfb4;
-  --dial-bg: var(--bg);
+.orbital-dial {
   position: relative;
   display: grid;
   place-items: center;
-  flex-shrink: 0;
-  width: clamp(100px, 13vw, 152px);
+  width: min(100%, 544px);
   aspect-ratio: 1;
-  border-radius: 50%;
-  background: conic-gradient(var(--dial-fill) var(--progress), var(--dial-rim) 0);
+  margin: -8px auto -16px;
 }
-.dial::before { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--dial-bg); }
-.dial-inner { position: relative; display: grid; justify-items: center; gap: 4px; }
-.dial-time, .stopwatch-time { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: clamp(1.45rem, 3.1vw, 2.5rem); font-weight: 650; line-height: 1; letter-spacing: -.05em; }
-.dial-label { font-size: .82rem; color: var(--muted); }
-.orbital-dial { width: min(100%, 544px); margin: -8px auto -16px; background: none; }
-.orbital-dial::before { display: none; }
-.orbital-dial .dial-inner { gap: 8px; }
-.orbital-dial .dial-time { font-size: clamp(2.2rem, 5vw, 4.5rem); font-weight: 520; }
-.orbital-dial .dial-label { font-size: .875rem; }
+.dial-inner { position: relative; display: grid; justify-items: center; gap: 8px; }
+.dial-time, .stopwatch-time { font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1; letter-spacing: -.05em; }
+.dial-time { font-size: clamp(2.2rem, 5vw, 4.5rem); font-weight: 520; }
+.dial-label { font-size: .875rem; color: var(--muted); }
 .orbit-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 .empty { display: grid; justify-items: start; gap: 8px; padding: 8px 0 16px; }
@@ -215,13 +204,14 @@ h3 { font-weight: 700; font-size: 1rem; line-height: 1.35; }
 .note-tile small { display: block; color: var(--accent); margin-top: 8px; }
 .search { max-width: 416px; margin-bottom: 16px; }
 .focus-page, .stopwatch { text-align: center; }
-.mode-tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
-.mode-tabs .button[aria-pressed='true'] { background: var(--wash); border-color: var(--accent); color: var(--accent); }
-.focus-page .dial { width: min(100%, 232px); margin: 0 auto 16px; }
-.focus-page .dial::before { inset: 5px; }
-.focus-page .dial-time { font-size: clamp(2.35rem, 7vw, 3.65rem); }
-.focus-page .dial-label { font-size: .9rem; }
-.stopwatch-time { font-size: clamp(2.3rem, 6vw, 3.2rem); margin: 16px 0; }
+.mode-tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.mode-tabs .button { border: 0; border-block-end: 2px solid transparent; border-radius: 0; }
+.mode-tabs .button[aria-pressed='true'] { border-block-end-color: var(--accent); color: var(--accent); }
+.focus-page .orbital-dial { width: min(100%, 392px); margin-block: -8px -12px; }
+.focus-page .dial-time { font-size: clamp(2rem, 5.6vw, 3.5rem); }
+.timer-status { font-size: .925rem; }
+.focus-settings { display: grid; gap: 16px; }
+.stopwatch-time { font-size: clamp(2.3rem, 6vw, 3.2rem); font-weight: 650; margin: 16px 0; }
 .session-history { margin-block-start: 24px; }
 .action-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 
@@ -242,7 +232,6 @@ input, textarea, select {
 input::placeholder, textarea::placeholder { color: var(--muted); }
 textarea { resize: vertical; min-height: 160px; line-height: 1.5; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.focus-settings { grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr)); }
 .form-error { color: #87262d; font-size: .9rem; }
 dialog {
   width: min(520px, calc(100% - 24px));
@@ -300,7 +289,13 @@ dialog::backdrop { background: #14282099; }
   .spread-heading h1 { font-size: clamp(2.75rem, 9vw, 4rem); }
   .spread-heading h1 span { display: inline; }
   .plate-header, .plate-actions, .orbital-dial { max-width: 448px; }
-  .orbital-dial .dial-time { font-size: clamp(2.2rem, 8vw, 3.65rem); }
+  .dial-time { font-size: clamp(2.2rem, 8vw, 3.65rem); }
+  .focus-layout { grid-template-columns: minmax(0, 1fr); row-gap: 32px; }
+  .focus-layout > :nth-child(n) { grid-column: auto; }
+  .focus-page .orbital-dial { width: min(100%, 320px); }
+  .focus-page .dial-time { font-size: clamp(2rem, 8vw, 3rem); }
+  .mode-tabs { gap: 4px; }
+  .mode-tabs .button { padding-inline: 8px; }
 }
 @media (max-width: 590px) {
   :root { --gutter: 16px; }

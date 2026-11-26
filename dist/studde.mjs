@@ -175,9 +175,8 @@ function render() {
   updateClocks();
 }
 
-function dial(orbital = false) {
-  const art = orbital ? '<canvas class="orbit-art" width="640" height="640" aria-hidden="true"></canvas>' : '';
-  return `<div class="dial${orbital ? ' orbital-dial' : ''}" data-dial>${art}<div class="dial-inner"><span class="dial-time" data-pomodoro></span><span class="dial-label">${modes[state.timer.mode]}</span></div></div>`;
+function dial() {
+  return `<div class="orbital-dial" data-dial><canvas class="orbit-art" width="640" height="640" aria-hidden="true"></canvas><div class="dial-inner"><span class="dial-time" data-pomodoro></span><span class="dial-label">${modes[state.timer.mode]}</span></div></div>`;
 }
 
 function classesFor(day) {
@@ -210,7 +209,7 @@ function overview(now) {
     </header>
     <section class="focus-plate" aria-labelledby="overview-focus">
       <div class="plate-header"><h2 id="overview-focus">Pomodoro</h2><p>${status}</p></div>
-      ${dial(true)}
+      ${dial()}
       <div class="plate-actions">${start}</div>
     </section>
     <div class="study-ledger">
@@ -272,13 +271,13 @@ function focus() {
   const action = timer.finished ? button(modes[suggested], 'mode', {style: 'primary', data: `data-mode="${suggested}"`}) :
     button(timer.ends ? 'Pause' : timer.id ? 'Resume' : 'Start', timer.ends ? 'pause-focus' : 'start-focus', {style: 'primary', glyph: timer.ends ? 'pause' : 'play'});
   return heading('Pomodoro', 'Work in sessions with short and long breaks.') +
-    `<div class="split"><section class="card focus-page">
-      <div class="mode-tabs" aria-label="Timer mode">${Object.entries(modes).map(([mode, label]) =>
+    `<div class="split focus-layout"><section class="card focus-page" aria-label="Session timer">
+      <div class="mode-tabs" role="group" aria-label="Timer mode">${Object.entries(modes).map(([mode, label]) =>
         button(label, 'mode', {data: `data-mode="${mode}" aria-pressed="${timer.mode === mode}"`, disabled: Boolean(timer.id && !timer.finished && timer.mode !== mode)})).join('')}</div>
-      ${dial()}<p class="muted">${timer.finished ? (timer.mode === 'focus' ? 'Focus session added to your time log.' : 'Break complete.') : timer.ends ? 'Session in progress' : timer.id ? 'Paused' : 'Ready when you are'}</p>
+      ${dial()}<p class="muted timer-status">${timer.finished ? (timer.mode === 'focus' ? 'Focus session added to your time log.' : 'Break complete.') : timer.ends ? 'Session in progress' : timer.id ? 'Paused' : 'Ready to start'}</p>
       <div class="action-row">${action}${button('Reset', 'reset-focus', {disabled: !timer.id && !timer.finished})}</div>
     </section><section class="card">${cardHead('Session lengths')}
-      <form class="form-grid" data-form="settings"><div class="fields focus-settings">${Object.entries(modes).map(([mode, label]) =>
+      <form class="form-grid" data-form="settings"><div class="focus-settings">${Object.entries(modes).map(([mode, label]) =>
         `<label>${label} (min)<input type="number" min="1" max="180" name="${mode}" value="${state.settings[mode]}" required></label>`).join('')}</div>
         <div><button class="button subdued" type="submit">Save durations</button></div></form>
       <p class="notice">After four focus sessions, the timer suggests a long break. Completed focus sessions count toward study time.</p>
@@ -368,9 +367,7 @@ function updateClocks() {
     const time = $('[data-pomodoro]', dialElement);
     const next = clockString(left);
     if (time.textContent !== next) time.textContent = next;
-    dialElement.style.setProperty('--progress', (progress * 100) + '%');
-    const canvas = $('.orbit-art', dialElement);
-    if (canvas) paintOrbit(canvas, progress);
+    paintOrbit($('.orbit-art', dialElement), progress);
   }
   const watchElement = $('[data-watch]');
   if (watchElement) watchElement.textContent = clockString(state.watch.started ? Math.floor(Math.max(0, Date.now() - state.watch.started) / 1000) : 0, true);
