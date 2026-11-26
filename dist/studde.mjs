@@ -176,7 +176,7 @@ function render() {
 }
 
 function dial() {
-  return `<div class="orbital-dial" data-dial><canvas class="orbit-art" width="640" height="640" aria-hidden="true"></canvas><div class="dial-inner"><span class="dial-time" data-pomodoro></span><span class="dial-label">${modes[state.timer.mode]}</span></div></div>`;
+  return `<div class="orbital-dial" data-dial><canvas class="orbit-art" width="640" height="640" aria-hidden="true"></canvas><div class="dial-inner"><span class="dial-time" data-pomodoro></span><span class="dial-label">${modes[state.timer.mode]}</span><span class="dial-minutes" data-minutes></span></div></div>`;
 }
 
 function classesFor(day) {
@@ -317,57 +317,72 @@ function remaining(timer = state.timer, at = Date.now()) {
   return timer.ends ? Math.max(0, Math.ceil((timer.ends - at) / 1000)) : timer.left;
 }
 
-function paintOrbit(canvas, progress) {
+function paintOrbit(canvas, minutes, complete) {
+  const frame = minutes + '/' + complete;
+  if (canvas.dataset.frame === frame) return;
   const context = canvas.getContext('2d');
   if (!context) return;
-  const step = Math.round(progress * 120);
-  if (canvas.dataset.step === String(step)) return;
-  canvas.dataset.step = String(step);
+  canvas.dataset.frame = frame;
   context.clearRect(0, 0, 640, 640);
   context.save();
   context.translate(320, 320);
+  context.lineCap = 'round';
+  context.lineWidth = Math.min(2.4, 68 / minutes);
 
-  // The tilted contours give the clock depth while leaving its display clear.
-  const tilts = [-.68, -.41, -.16, .14, .4, .65];
-  for (const [index, tilt] of tilts.entries()) {
-    const major = 285 - index * 4;
-    const minor = 172 + index * 9;
-    const cos = Math.cos(tilt);
-    const sin = Math.sin(tilt);
-    for (let point = 0; point < 168; point += 1) {
-      const theta = point / 168 * 2 * Math.PI;
-      const x = major * Math.cos(theta);
-      const y = minor * Math.sin(theta);
-      const radius = 1.2 + .55 * (1 + Math.sin(theta - tilt));
-      context.fillStyle = index % 2 ? '#6e8f82' : '#2f6758';
-      context.globalAlpha = .34 + .24 * (1 + Math.cos(theta + tilt));
-      context.beginPath();
-      context.arc(x * cos - y * sin, x * sin + y * cos, radius, 0, 2 * Math.PI);
-      context.fill();
-    }
-  }
-
-  context.globalAlpha = 1;
-  for (let point = 0; point < 120; point += 1) {
-    const theta = point / 120 * 2 * Math.PI - Math.PI / 2;
-    const majorTick = point % 10 === 0;
-    context.fillStyle = point < step ? '#15594a' : majorTick ? '#527268' : '#9aac9f';
+  // Each arm starts one minute clockwise from the previous arm.
+  for (let minute = 0; minute < minutes; minute += 1) {
+    if (minute === complete - 1) continue;
+    context.strokeStyle = minute < complete ? '#38705d' : '#9aaba3';
     context.beginPath();
-    context.arc(143 * Math.cos(theta), 143 * Math.sin(theta), majorTick ? 3.2 : 1.35, 0, 2 * Math.PI);
-    context.fill();
+    traceSpiral(context, minute, minutes);
+    context.stroke();
+  }
+  if (complete > 0) {
+    // Draw the newest arm last so its highlight stays distinct in long sessions.
+    context.beginPath();
+    traceSpiral(context, complete - 1, minutes);
+    context.shadowColor = '#46b88f';
+    context.shadowBlur = 13;
+    context.strokeStyle = '#30a77e';
+    context.lineWidth = 6;
+    context.stroke();
+    context.shadowBlur = 0;
+    context.strokeStyle = '#ceffdf';
+    context.lineWidth = 2;
+    context.stroke();
   }
   context.restore();
+}
+
+function traceSpiral(context, minute, minutes) {
+  const start = 2 * Math.PI * minute / minutes - Math.PI / 2;
+  for (let point = 0; point <= 48; point += 1) {
+    const fraction = point / 48;
+    const radius = 151 + 145 * fraction;
+    const angle = start + 4.1 * fraction;
+    const x = radius * Math.cos(angle);
+    const y = radius * Math.sin(angle);
+    if (point === 0) {
+      context.moveTo(x, y);
+    } else {
+      context.lineTo(x, y);
+    }
+  }
 }
 
 function updateClocks() {
   const timer = state.timer;
   const left = remaining();
-  const progress = Math.min(1, Math.max(0, 1 - left / timer.duration));
+  const minutes = Math.ceil(timer.duration / 60);
+  const complete = minutes - Math.min(minutes, Math.max(0, Math.ceil(left / 60)));
   for (const dialElement of document.querySelectorAll('[data-dial]')) {
     const time = $('[data-pomodoro]', dialElement);
     const next = clockString(left);
     if (time.textContent !== next) time.textContent = next;
-    paintOrbit($('.orbit-art', dialElement), progress);
+    const minuteLabel = $('[data-minutes]', dialElement);
+    const progressLabel = `${complete} / ${minutes} min`;
+    if (minuteLabel.textContent !== progressLabel) minuteLabel.textContent = progressLabel;
+    paintOrbit($('.orbit-art', dialElement), minutes, complete);
   }
   const watchElement = $('[data-watch]');
   if (watchElement) watchElement.textContent = clockString(state.watch.started ? Math.floor(Math.max(0, Date.now() - state.watch.started) / 1000) : 0, true);

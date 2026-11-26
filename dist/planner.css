@@ -172,6 +172,7 @@ h3 { font-weight: 700; font-size: 1rem; line-height: 1.35; }
 .dial-time, .stopwatch-time { font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1; letter-spacing: -.05em; }
 .dial-time { font-size: clamp(2.2rem, 5vw, 4.5rem); font-weight: 520; }
 .dial-label { font-size: .875rem; color: var(--muted); }
+.dial-minutes { font-size: .875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .orbit-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 .empty { display: grid; justify-items: start; gap: 8px; padding: 8px 0 16px; }
