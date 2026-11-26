@@ -10,6 +10,7 @@ const files = {
   'ranked.css': 'text/css; charset=utf-8',
   'sw.js': 'text/javascript; charset=utf-8',
   'studde.mjs': 'text/javascript; charset=utf-8',
+  'study-progress.mjs': 'text/javascript; charset=utf-8',
   'cover.mjs': 'text/javascript; charset=utf-8',
   'tutors.mjs': 'text/javascript; charset=utf-8',
   'become-tutor.js': 'text/javascript; charset=utf-8',

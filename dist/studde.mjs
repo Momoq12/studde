@@ -2,11 +2,13 @@ import {renderTutors} from './tutors.mjs';
 import {renderAccount} from './account.mjs';
 import {renderRanked} from './ranked.mjs';
 import {openPlannerStorage, plannerSessionKey} from './planner-storage.mjs';
+import {dateKey as dayInput, studyProgress, studyWeek} from './study-progress.mjs';
 
 const paths = {
   overview: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>',
   notes: '<path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h6"/>',
+  planner: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m7 8 1 1 2-2m2 1h5m-10 6 1 1 2-2m2 1h5"/>',
   timer: '<circle cx="12" cy="14" r="7"/><path d="M12 10v4l2 1m-5-13h6m-3 0v3m5.5 3 2-2"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   tutors: '<path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v5c4 3 8 3 12 0v-5m4-2v6"/>',
@@ -22,6 +24,7 @@ const paths = {
 const icon = name => '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths[name] + '</svg>';
 const sections = {
   overview: ['Overview', 'overview'],
+  planner: ['Planner', 'planner'],
   classes: ['Classes', 'calendar'],
   notes: ['Notes', 'notes'],
   focus: ['Pomodoro', 'timer'],
@@ -31,20 +34,20 @@ const sections = {
   account: ['Account', 'account']
 };
 const modes = {focus: 'Focus', short: 'Short break', long: 'Long break'};
+const timerLabels = {...modes, countdown: 'Countdown'};
+const logKinds = {focus: 'Pomodoro', countdown: 'Countdown', watch: 'Stopwatch', manual: 'Manual'};
 const colors = {lilac: '#7a6b8f', green: '#438262', blue: '#4b7185', coral: '#a25948'};
-const mobileLabels = {focus: 'Focus', time: 'Time'};
+const mobileLabels = {overview: 'Home', focus: 'Focus', time: 'Time'};
 const base = {
-  notes: [], classes: [], logs: [],
-  settings: {focus: 25, short: 5, long: 15},
-  timer: {mode: 'focus', duration: 1500, left: 1500, ends: null, id: null, started: null, finished: false},
-  watch: {started: null, label: ''},
+  notes: [], classes: [], logs: [], subjects: [], tasks: [], habits: [],
+  settings: {focus: 25, short: 5, long: 15, countdown: 45, autoBreaks: false, weeklyMinutes: 0},
+  timer: {mode: 'focus', duration: 1500, left: 1500, ends: null, id: null, started: null, finished: false, subject: null},
+  watch: {started: null, label: '', subject: null},
   cycle: 0
 };
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const dateWith = (date, options) => new Intl.DateTimeFormat(undefined, options).format(date);
 const localDay = (date = new Date()) => (date.getDay() + 6) % 7;
-const dayKey = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('-');
-const dayInput = (date = new Date()) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 const dateTime = date => dateWith(new Date(date), {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
 const clockTime = time => {
   const [hours, minutes] = time.split(':').map(Number);
@@ -67,6 +70,7 @@ let displayedDay;
 let editContext;
 let saveFailed = false;
 let unmountView;
+let progressRange = 7;
 
 function load(raw) {
   const defaults = structuredClone(base);
@@ -149,9 +153,10 @@ function empty(title, detail = '', action = '') {
 function render() {
   if (!ready) return;
   const now = new Date();
-  displayedDay = dayKey(now);
-  nav.innerHTML = Object.entries(sections).filter(([name]) => name !== 'account').map(([name, [label, glyph]]) =>
-    `<a class="nav-link" href="#${name}" aria-label="${label}" ${page === name ? 'aria-current="page"' : ''}>${icon(glyph)}<span class="nav-desktop-label">${label}</span><span class="nav-mobile-label">${mobileLabels[name] ?? label}</span></a>`).join('');
+  displayedDay = dayInput(now);
+  const active = page === 'classes' ? 'planner' : page;
+  nav.innerHTML = Object.entries(sections).filter(([name]) => name !== 'account' && name !== 'classes').map(([name, [label, glyph]]) =>
+    `<a class="nav-link" href="#${name}" aria-label="${label}" ${active === name ? 'aria-current="page"' : ''}>${icon(glyph)}<span class="nav-desktop-label">${label}</span><span class="nav-mobile-label">${mobileLabels[name] ?? label}</span></a>`).join('');
   $('#today-date').innerHTML = icon('calendar') + '<span>' + dateWith(now, {month: 'short', day: 'numeric'}) + '</span>';
   $('#today-date').setAttribute('aria-label', 'Open today’s class schedule');
   const accountLink = $('#account-link');
@@ -160,7 +165,7 @@ function render() {
   if (page === 'account') accountLink.setAttribute('aria-current', 'page');
   else accountLink.removeAttribute('aria-current');
   document.title = page === 'overview' ? 'Studde' : sections[page][0] + ' • Studde';
-  const views = {overview, classes, notes, focus, time};
+  const views = {overview, classes, notes, focus, time, planner};
   const dynamicViews = {tutors: ['data-tutor-view', renderTutors], account: ['data-account-view', renderAccount], ranked: ['data-ranked-view', renderRanked]};
   const dynamic = dynamicViews[page];
   if (!dynamic || !main.querySelector('[' + dynamic[0] + ']')) {
@@ -179,7 +184,7 @@ function render() {
 }
 
 function hourglass() {
-  return `<div class="hourglass" data-hourglass><canvas class="hourglass-art" width="384" height="352" aria-hidden="true"></canvas><div class="hourglass-reading"><span class="dial-time" data-pomodoro></span><span class="hourglass-mode">${modes[state.timer.mode]}</span></div></div>`;
+  return `<div class="hourglass" data-hourglass><canvas class="hourglass-art" width="384" height="352" aria-hidden="true"></canvas><div class="hourglass-reading"><span class="dial-time" role="timer" data-pomodoro></span><span class="hourglass-mode">${timerLabels[state.timer.mode]}</span></div></div>`;
 }
 
 function classesFor(day) {
@@ -204,14 +209,15 @@ function overview(now) {
   const start = timer.ends || timer.finished || timer.id
     ? link('Open timer', 'focus')
     : button('Start session', 'start-from-home', {style: 'primary', glyph: 'play'});
-  const today = state.logs.filter(log => dayKey(new Date(log.started)) === dayKey(now)).reduce((sum, log) => sum + log.seconds, 0);
+  const progress = studyProgress(state.logs, now, 7);
+  const today = progress.days.at(-1).seconds;
   return `<div class="study-spread">
     <header class="spread-heading">
       <time class="eyebrow" datetime="${dayInput(now)}">${dateWith(now, {weekday: 'long', month: 'long', day: 'numeric'})}</time>
       <h1>Study <span>overview</span></h1>
     </header>
     <section class="focus-plate" aria-labelledby="overview-focus">
-      <div class="plate-header"><h2 id="overview-focus">Pomodoro</h2><p>${status}</p></div>
+      <div class="plate-header"><h2 id="overview-focus">${timer.mode === 'countdown' ? 'Countdown' : 'Pomodoro'}</h2><p>${status}</p></div>
       ${hourglass()}
       <div class="plate-actions">${start}</div>
     </section>
@@ -224,25 +230,24 @@ function overview(now) {
         ${button('New note', 'new-note', {style: 'quiet', glyph: 'plus'})}
       </section>
       <section class="card study-metric">${cardHead('Study time', link('Time log', 'time'))}
-        <p class="metric-reading"><span class="metric-number">${duration(today)}</span><span class="metric-caption">Recorded today</span></p>${chart(now)}
+        <p class="metric-reading"><span class="metric-number">${duration(today)}</span><span class="metric-caption">Recorded today · ${progress.streak}-day study streak</span></p>${chart(progress.days)}
       </section>
     </div>
   </div>`;
 }
 
-function chart(now) {
-  const days = Array.from({length: 7}, (_, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + index);
-    const key = dayKey(date);
-    const total = state.logs.filter(log => dayKey(new Date(log.started)) === key).reduce((sum, log) => sum + log.seconds, 0);
-    return {date, total};
-  });
-  const max = Math.max(60, ...days.map(item => item.total));
-  return `<div class="chart" role="list" aria-label="Study time over the last seven days">${days.map(({date, total}, index) => {
+function chart(days) {
+  const dense = days.length > 7;
+  const max = Math.max(60, ...days.map(item => item.seconds));
+  const bars = days.map(({date, seconds}, index) => {
     const label = dateWith(date, {weekday: 'short'});
-    const percent = total ? Math.max(5, total / max * 100) : 0;
-    return `<div class="chart-day ${index === 6 ? 'today' : ''}" role="listitem" aria-label="${label}, ${duration(total)}" title="${label}, ${duration(total)}"><div class="bar-track" aria-hidden="true"><div class="bar" style="height:${percent}%"></div></div><span aria-hidden="true">${label}</span></div>`;
-  }).join('')}</div>`;
+    const accessible = dateWith(date, {weekday: 'long', month: 'short', day: 'numeric'}) + ', ' + duration(seconds);
+    const percent = seconds ? Math.max(5, seconds / max * 100) : 0;
+    return `<div class="chart-day ${index === days.length - 1 ? 'today' : ''}" role="listitem" aria-label="${accessible}" title="${accessible}"><div class="bar-track" aria-hidden="true"><div class="bar" style="height:${percent}%"></div></div>${dense ? '' : `<span aria-hidden="true">${label}</span>`}</div>`;
+  }).join('');
+  const shortDate = ({date}) => dateWith(date, {month: 'short', day: 'numeric'});
+  return `<div class="chart${dense ? ' chart-dense' : ''}" style="--chart-columns:${days.length}" role="list" aria-label="Study time over the last ${days.length} days">${bars}</div>
+    ${dense ? `<div class="chart-labels" aria-hidden="true"><span>${shortDate(days[0])}</span><span>${shortDate(days.at(-1))}</span></div>` : ''}`;
 }
 
 function classes() {
@@ -268,22 +273,75 @@ function noteResults() {
   return `<div class="note-grid">${results.map(note => `<button type="button" class="card note-tile" data-action="edit-note" data-id="${html(note.id)}"><h3>${html(note.title)}</h3>${note.body ? `<p>${html(note.body)}</p>` : ''}<small>${dateTime(note.updated)}</small></button>`).join('')}</div>`;
 }
 
+function subjectSelect(subject, {disabled = false, attributes = ''} = {}) {
+  return `<label>Subject<select name="subject" aria-label="Subject" ${attributes} ${disabled ? 'disabled' : ''}><option value="">Unassigned</option>
+    ${subject && !state.subjects.some(item => item.id === subject.id) ? `<option value="${html(subject.id)}" selected>${html(subject.name)}</option>` : ''}
+    ${state.subjects.map(item => `<option value="${html(item.id)}" ${item.id === subject?.id ? 'selected' : ''}>${html(item.name)}</option>`).join('')}</select></label>`;
+}
+
+function subjectFrom(subjectId, previous) {
+  const subject = state.subjects.find(item => item.id === subjectId);
+  if (subject) return {id: subject.id, name: subject.name};
+  return previous?.id === subjectId ? previous : null;
+}
+
+function planner(now) {
+  const tasks = [...state.tasks].sort((a, b) => Number(Boolean(a.done)) - Number(Boolean(b.done)) ||
+    (a.due || '9999').localeCompare(b.due || '9999'));
+  const week = studyWeek(now);
+  const today = dayInput(now);
+  return heading('Study planner', 'Keep assignments, habits and subjects in one place.', link('Class timetable', 'classes')) +
+    `<div class="split"><section class="card">${cardHead('Tasks', button('Add task', 'new-task', {glyph: 'plus'}))}
+      ${tasks.length ? tasks.map(task => `<div class="item">
+        <label class="task-check ${task.done ? 'task-done' : ''}"><input type="checkbox" data-task="${html(task.id)}" ${task.done ? 'checked' : ''}>
+          <span>${html(task.name)}${task.due ? `<small>${task.due < today && !task.done ? 'Overdue · ' : 'Due '}${dateWith(new Date(task.due + 'T12:00:00'), {month: 'short', day: 'numeric'})}</small>` : ''}</span></label>
+        ${button('Edit', 'edit-task', {style: 'quiet', data: `data-id="${html(task.id)}" aria-label="Edit task ${html(task.name)}"`})}
+      </div>`).join('') : empty('No tasks yet', 'Add an assignment, exam or study task.')}</section>
+      <section class="card">${cardHead('Subjects', button('Add subject', 'new-subject', {glyph: 'plus'}))}
+        ${state.subjects.length ? state.subjects.map(subject => `<div class="item"><div class="item-main subject-name"><span class="subject-dot" style="--subject-color:${colors[subject.color] || colors.green}" aria-hidden="true"></span><h3>${html(subject.name)}</h3></div>
+          ${button('Edit', 'edit-subject', {style: 'quiet', data: `data-id="${html(subject.id)}" aria-label="Edit subject ${html(subject.name)}"`})}</div>`).join('') : empty('No subjects yet', 'Add subjects to label timer sessions and time entries.')}</section></div>
+    <section class="card session-history">${cardHead('Weekly habits', button('Add habit', 'new-habit', {glyph: 'plus'}))}
+      ${state.habits.length ? state.habits.map(habit => {
+        const done = week.filter(date => habit.days.includes(dayInput(date))).length;
+        return `<div class="habit-row"><div class="item habit-heading"><div class="item-main"><h3>${html(habit.name)}</h3><p>${done} / ${habit.target} days this week</p></div>
+          ${button('Edit', 'edit-habit', {style: 'quiet', data: `data-id="${html(habit.id)}" aria-label="Edit habit ${html(habit.name)}"`})}</div>
+          <div class="habit-week" role="group" aria-label="${html(habit.name)} habit days">${week.map(date => {
+            const key = dayInput(date);
+            return button(dateWith(date, {weekday: 'short'}), 'check-habit', {disabled: key > today,
+              data: `data-id="${html(habit.id)}" data-date="${key}" aria-label="${dateWith(date, {weekday: 'long', month: 'short', day: 'numeric'})}" aria-pressed="${habit.days.includes(key)}"`});
+          }).join('')}</div></div>`;
+      }).join('') : empty('No habits yet', 'Create a habit and choose how many days a week to do it.')}</section>`;
+}
+
 function focus() {
   const timer = state.timer;
-  const suggested = timer.mode === 'focus' ? (state.cycle % 4 === 0 ? 'long' : 'short') : 'focus';
-  const action = timer.finished ? button(modes[suggested], 'mode', {style: 'primary', data: `data-mode="${suggested}"`}) :
+  const countdown = timer.mode === 'countdown';
+  const suggested = timer.mode === 'focus' ? nextBreak() : countdown ? 'countdown' : 'focus';
+  const locked = Boolean(timer.id && !timer.finished);
+  const action = timer.finished ? button(countdown ? 'New countdown' : modes[suggested], 'mode', {style: 'primary', data: `data-mode="${suggested}"`}) :
     button(timer.ends ? 'Pause' : timer.id ? 'Resume' : 'Start', timer.ends ? 'pause-focus' : 'start-focus', {style: 'primary', glyph: timer.ends ? 'pause' : 'play'});
-  return heading('Pomodoro', 'Work in sessions with short and long breaks.', link('Ranked focus', 'ranked')) +
+  const full = main.classList.contains('timer-fullscreen');
+  const status = timer.finished ? (timer.mode === 'focus' || countdown ? 'Session added to your time log.' : 'Break complete.') :
+    timer.ends ? 'Session in progress' : timer.id ? 'Paused' : 'Ready to start';
+  return heading('Pomodoro', 'Set a focus interval, take a break or run a standalone countdown.', link('Ranked focus', 'ranked')) +
     `<div class="split focus-layout"><section class="card focus-page" aria-label="Session timer">
-      <div class="mode-tabs" role="group" aria-label="Timer mode">${Object.entries(modes).map(([mode, label]) =>
-        button(label, 'mode', {data: `data-mode="${mode}" aria-pressed="${timer.mode === mode}"`, disabled: Boolean(timer.id && !timer.finished && timer.mode !== mode)})).join('')}</div>
-      ${hourglass()}<p class="muted timer-status">${timer.finished ? (timer.mode === 'focus' ? 'Focus session added to your time log.' : 'Break complete.') : timer.ends ? 'Session in progress' : timer.id ? 'Paused' : 'Ready to start'}</p>
-      <div class="action-row">${action}${button('Reset', 'reset-focus', {disabled: !timer.id && !timer.finished})}</div>
-    </section><section class="card">${cardHead('Session lengths')}
+      <div class="mode-tabs" role="group" aria-label="Timer mode">${Object.entries(timerLabels).map(([mode, label]) =>
+        button(label, 'mode', {data: `data-mode="${mode}" aria-pressed="${timer.mode === mode}"`, disabled: locked && timer.mode !== mode})).join('')}</div>
+      ${hourglass()}<p class="muted timer-status">${status}</p>
+      <div class="action-row">${action}${button('Reset', 'reset-focus', {disabled: !timer.id && !timer.finished})}${button(full ? 'Exit fullscreen' : 'Fullscreen', 'fullscreen', {style: 'quiet'})}</div>
+    </section><section class="card timer-config">${cardHead(countdown ? 'Countdown length' : 'Session lengths')}
+      ${countdown ? `<form class="form-grid" data-form="countdown">
+        <div class="countdown-presets" role="group" aria-label="Countdown presets">${[15, 25, 45, 60, 120].map(minutes =>
+          button(minutes >= 60 ? minutes / 60 + 'h' : minutes + 'm', 'countdown-preset', {data: `data-minutes="${minutes}" aria-pressed="${state.settings.countdown === minutes}"`, disabled: locked})).join('')}</div>
+        <label>Minutes<input type="number" name="minutes" min="1" max="1440" value="${state.settings.countdown}" ${locked ? 'disabled' : ''} required></label>
+        <div><button class="button subdued" type="submit" ${locked ? 'disabled' : ''}>Set countdown</button></div></form>` : `
       <form class="form-grid" data-form="settings"><div class="focus-settings">${Object.entries(modes).map(([mode, label]) =>
         `<label>${label} (min)<input type="number" min="1" max="180" name="${mode}" value="${state.settings[mode]}" required></label>`).join('')}</div>
+        <label class="inline-check"><input type="checkbox" name="autoBreaks" ${state.settings.autoBreaks ? 'checked' : ''}>Start breaks automatically</label>
         <div><button class="button subdued" type="submit">Save durations</button></div></form>
-      <p class="notice">After four focus sessions, the timer suggests a long break. Completed focus sessions count toward study time.</p>
+      <p class="notice">Every fourth focus session is followed by a long break.</p>`}
+      <div class="timer-subject">${subjectSelect(timer.subject, {disabled: locked, attributes: 'id="timer-subject"'})}
+        ${state.subjects.length ? '' : link('Add subjects in Planner', 'planner')}</div>
     </section></div>`;
 }
 
@@ -292,15 +350,34 @@ function time(now) {
   const watch = state.watch;
   return heading('Time log', 'Track a study session or add time you already spent.', button('Log time', 'new-log', {style: 'primary', glyph: 'plus'})) +
     `<div class="split"><section class="card stopwatch">${cardHead('Study stopwatch')}
-      <label>Activity<input id="watch-label" maxlength="90" placeholder="e.g. Chemistry revision" value="${html(watch.label)}" ${watch.started ? 'readonly' : ''}></label>
+      <div class="fields watch-fields"><label>Activity<input id="watch-label" maxlength="90" placeholder="e.g. Chemistry revision" value="${html(watch.label)}" ${watch.started ? 'readonly' : ''}></label>
+        ${subjectSelect(watch.subject, {disabled: Boolean(watch.started), attributes: 'id="watch-subject"'})}</div>
       <div class="stopwatch-time" data-watch></div>
       <div class="action-row">${button(watch.started ? 'Stop and save' : 'Start tracking', watch.started ? 'stop-watch' : 'start-watch', {style: 'primary', glyph: watch.started ? 'clock' : 'play'})}</div>
-    </section><section class="card">${cardHead('Last seven days')}${chart(now)}</section></div>
+    </section>${progressPanel(now)}</div>
     <section class="card session-history">${cardHead('Session history')}
-      ${logs.length ? `<div class="log-list">${logs.map(log => `<div class="item"><div class="item-main"><h3>${html(log.label)}</h3><p>${dateTime(log.started)} · ${log.kind === 'focus' ? 'Pomodoro' : log.kind === 'watch' ? 'Stopwatch' : 'Manual'} · ${duration(log.seconds)}</p></div>${button('Details', 'view-log', {style: 'quiet', data: `data-id="${html(log.id)}" aria-label="Details for ${html(log.label)}"`})}</div>`).join('')}</div>` :
-        empty('No time recorded yet', 'Start the stopwatch, finish a Pomodoro, or add time manually.')}</section>`;
+      ${logs.length ? `<div class="log-list">${logs.map(log => `<div class="item"><div class="item-main"><h3>${html(log.label)}</h3><p>${dateTime(log.started)} · ${logKinds[log.kind] ?? 'Manual'} · ${duration(log.seconds)}${log.subject ? ' · ' + html(log.subject.name) : ''}</p></div>${button('Details', 'view-log', {style: 'quiet', data: `data-id="${html(log.id)}" aria-label="Details for ${html(log.label)}"`})}</div>`).join('')}</div>` :
+        empty('No time recorded yet', 'Start a timer, use the stopwatch or log time manually.')}</section>`;
 }
 
+function progressPanel(now) {
+  const progress = studyProgress(state.logs, now, progressRange);
+  const goal = state.settings.weeklyMinutes * 60;
+  return `<section class="card progress-panel">${cardHead('Study progress')}
+    <div class="progress-range" role="group" aria-label="Study progress date range">${[7, 30].map(days =>
+      button(days + ' days', 'progress-range', {data: `data-days="${days}" aria-pressed="${days === progressRange}"`})).join('')}</div>
+    <p><strong>${duration(progress.rangeSeconds)}</strong> logged · <strong>${progress.streak}</strong>-day streak</p>
+    ${chart(progress.days)}
+    <h3>Time by subject</h3>
+    ${progress.subjects.length ? `<dl class="subject-totals">${progress.subjects.map(([subject, seconds]) =>
+      `<div><dt>${html(subject)}</dt><dd>${duration(seconds)}</dd></div>`).join('')}</dl>` : '<p class="muted">No study time in this range.</p>'}
+    <h3>Weekly goal</h3>
+    ${goal ? `<p>${duration(progress.weekSeconds)} of ${duration(goal)} ${progress.weekSeconds >= goal ? '· Goal reached' : ''}</p>
+      <progress aria-label="Weekly study goal progress" max="${goal}" value="${Math.min(goal, progress.weekSeconds)}"></progress>` : ''}
+    <form class="goal-form" data-form="study-goal"><label>Minutes per week<input type="number" name="minutes" min="0" max="10080" value="${state.settings.weeklyMinutes}" required></label>
+      <button type="submit" class="button subdued">Save goal</button></form>${goal ? '' : '<p class="notice">Enter a weekly target in minutes. Use 0 to clear it.</p>'}
+  </section>`;
+}
 function duration(seconds) {
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor(seconds % 3600 / 60);
@@ -456,7 +533,7 @@ function updateClocks() {
   const running = Boolean(timer.ends && left > 0);
   for (const glass of document.querySelectorAll('[data-hourglass]')) {
     const time = $('[data-pomodoro]', glass);
-    const next = clockString(Math.ceil(left));
+    const next = clockString(Math.ceil(left), timer.mode === 'countdown' && timer.duration >= 3600);
     if (time.textContent !== next) time.textContent = next;
     const canvas = $('.hourglass-art', glass);
     paintHourglass(canvas, elapsed / timer.duration, running ? elapsed : null);
@@ -472,38 +549,76 @@ function id() {
 
 function selectMode(mode) {
   const duration = state.settings[mode] * 60;
-  state.timer = {...base.timer, mode, duration, left: duration};
+  state.timer = {...base.timer, mode, duration, left: duration, subject: state.timer.subject};
 }
 
-function startFocus() {
+function nextBreak() {
+  return state.cycle % 4 === 0 ? 'long' : 'short';
+}
+
+function setCountdown(minutes) {
+  if (state.timer.mode !== 'countdown' || (state.timer.id && !state.timer.finished)) return;
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return;
+  state.settings.countdown = minutes;
+  selectMode('countdown');
+  changed('Countdown set.');
+}
+
+async function fullscreen(open) {
+  const toggle = $('[data-action="fullscreen"]');
+  for (const sibling of main.parentElement.children) {
+    if (sibling !== main && !sibling.matches('dialog')) sibling.inert = open;
+  }
+  if (open) {
+    main.classList.add('timer-fullscreen');
+    toggle.textContent = 'Exit fullscreen';
+    try { await main.requestFullscreen?.(); } catch {}
+    return;
+  }
+  main.classList.remove('timer-fullscreen');
+  if (toggle) toggle.textContent = 'Fullscreen';
+  if (document.fullscreenElement === main) await document.exitFullscreen().catch(() => {});
+}
+
+function startFocus(at = Date.now()) {
   const timer = state.timer;
   if (timer.ends || timer.finished) return;
-  const now = Date.now();
   timer.id ||= id();
-  timer.started ||= now;
-  timer.ends = now + timer.left * 1000;
-  changed();
+  timer.started ||= at;
+  timer.ends = at + timer.left * 1000;
 }
 
 function tick() {
   const timer = state.timer;
   if (timer.ends && timer.ends <= Date.now()) {
+    const ended = timer.ends;
     timer.ends = null;
     timer.left = 0;
     timer.finished = true;
-    if (timer.mode === 'focus' && !state.logs.some(log => log.id === timer.id)) {
-      state.logs.push({id: timer.id, kind: 'focus', label: 'Focus session', started: timer.started, seconds: timer.duration});
-      state.cycle += 1;
+    const studied = timer.mode === 'focus' || timer.mode === 'countdown';
+    if (studied && !state.logs.some(log => log.id === timer.id)) {
+      state.logs.push({id: timer.id, kind: timer.mode, label: timer.mode === 'focus' ? 'Focus session' : 'Countdown session',
+        started: timer.started, seconds: timer.duration, subject: timer.subject});
+      if (timer.mode === 'focus') state.cycle += 1;
     }
-    changed(timer.mode === 'focus' ? 'Focus session complete.' : 'Break complete.');
-  } else if (displayedDay !== dayKey(new Date())) {
+    if (timer.mode === 'focus' && state.settings.autoBreaks) {
+      selectMode(nextBreak());
+      if (ended + state.timer.duration * 1000 > Date.now()) {
+        startFocus(ended);
+      } else {
+        state.timer.left = 0;
+        state.timer.finished = true;
+      }
+    }
+    changed(studied ? 'Study session complete.' : 'Break complete.');
+  } else if (displayedDay !== dayInput()) {
     render();
   } else {
     updateClocks();
   }
 }
 function edit(kind, item) {
-  const colorsHTML = Object.keys(colors).map(color => `<option value="${color}" ${(item?.color ?? 'lilac') === color ? 'selected' : ''}>${color[0].toUpperCase() + color.slice(1)}</option>`).join('');
+  const colorsHTML = Object.keys(colors).map(color => `<option value="${color}" ${(item?.color ?? (kind === 'subject' ? 'green' : 'lilac')) === color ? 'selected' : ''}>${color[0].toUpperCase() + color.slice(1)}</option>`).join('');
   const day = page === 'classes' ? selectedDay : localDay();
   const daysHTML = weekdays.map((label, index) => `<option value="${index}" ${(item?.day ?? day) === index ? 'selected' : ''}>${label}</option>`).join('');
   const designs = {
@@ -513,7 +628,13 @@ function edit(kind, item) {
       <div class="fields"><label>Day<select name="day">${daysHTML}</select></label><label>Color<select name="color">${colorsHTML}</select></label></div>
       <div class="fields"><label>Starts<input type="time" name="start" value="${html(item?.start ?? '09:00')}" required></label><label>Ends<input type="time" name="end" value="${html(item?.end ?? '10:00')}" required></label></div>
       <label>Room or location<input name="room" maxlength="90" placeholder="Optional" value="${html(item?.room)}"></label>`, 'Save class'],
-    log: ['Log study time', `<label>Activity<input name="label" maxlength="90" placeholder="e.g. Chemistry revision" required autofocus></label>
+    task: [item ? 'Edit task' : 'Add task', `<label>Task<input name="name" maxlength="120" value="${html(item?.name)}" required autofocus></label>
+      <label>Due date<input type="date" name="due" value="${html(item?.due)}"></label>`, 'Save task'],
+    habit: [item ? 'Edit habit' : 'Add habit', `<label>Habit<input name="name" maxlength="90" value="${html(item?.name)}" required autofocus></label>
+      <label>Days per week<input type="number" name="target" min="1" max="7" value="${item?.target ?? 5}" required></label>`, 'Save habit'],
+    subject: [item ? 'Edit subject' : 'Add subject', `<label>Subject name<input name="name" maxlength="60" value="${html(item?.name)}" required autofocus></label>
+      <label>Color<select name="color">${colorsHTML}</select></label>`, 'Save subject'],
+    log: ['Log study time', `<label>Activity<input name="label" maxlength="90" placeholder="e.g. Chemistry revision" required autofocus></label>${subjectSelect(null)}
       <div class="fields"><label>Date<input type="date" name="date" value="${dayInput()}" max="${dayInput()}" required></label><label>Minutes<input type="number" name="minutes" min="1" max="1440" placeholder="30" required></label></div>`, 'Save time']
   };
   const [title, fields, submit] = designs[kind];
@@ -534,8 +655,9 @@ function closeDialog() {
 }
 
 function showLog(log) {
-  openDialog('Session details', `<div class="form-grid"><h3>${html(log.label)}</h3><p class="muted">${dateTime(log.started)} · ${duration(log.seconds)}</p>
-    <div>${button('Delete entry', 'delete-item', {style: 'quiet danger'})}</div></div>`, {kind: 'log', item: log});
+  openDialog('Session details', `<form class="form-grid" data-form="log-subject"><h3>${html(log.label)}</h3><p class="muted">${dateTime(log.started)} · ${duration(log.seconds)}</p>
+    ${subjectSelect(log.subject)}<div class="dialog-actions">${button('Delete entry', 'delete-item', {style: 'quiet danger'})}
+    <button type="submit" class="button primary">Save subject</button></div></form>`, {kind: 'log', item: log});
 }
 
 function formError(form, message) {
@@ -567,10 +689,31 @@ function submitEdit(form) {
     const [year, month, day] = data.date.split('-').map(Number);
     const now = new Date();
     const started = dayInput(now) === data.date ? now.getTime() : new Date(year, month - 1, day, 12).getTime();
-    state.logs.push({id: id(), kind: 'manual', label, started, seconds: Number(data.minutes) * 60});
+    state.logs.push({id: id(), kind: 'manual', label, started, seconds: Number(data.minutes) * 60, subject: subjectFrom(data.subject)});
+  }
+  if (kind === 'task' || kind === 'subject' || kind === 'habit') {
+    const name = data.name.trim();
+    if (!name) return formError(form, 'Enter a ' + kind + ' name.');
+    const entryId = item?.id ?? id();
+    if (kind === 'task') {
+      const entry = {id: entryId, name, due: data.due, done: item?.done ?? false};
+      state.tasks = [...state.tasks.filter(other => other.id !== entryId), entry];
+    } else if (kind === 'habit') {
+      const entry = {id: entryId, name, target: Number(data.target), days: item?.days ?? []};
+      state.habits = [...state.habits.filter(other => other.id !== entryId), entry];
+    } else {
+      if (state.subjects.some(subject => subject.id !== entryId && subject.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+        return formError(form, 'A subject with this name already exists.');
+      }
+      const entry = {id: entryId, name, color: data.color};
+      state.subjects = [...state.subjects.filter(other => other.id !== entryId), entry];
+      for (const record of [...state.logs, state.timer, state.watch]) {
+        if (record.subject?.id === entryId) record.subject = {id: entryId, name};
+      }
+    }
   }
   closeDialog();
-  changed({note: 'Note saved.', class: 'Class saved.', log: 'Study time saved.'}[kind]);
+  changed({note: 'Note saved.', class: 'Class saved.', log: 'Study time saved.', task: 'Task saved.', habit: 'Habit saved.', subject: 'Subject saved.'}[kind]);
 }
 
 function updateInstall() {
@@ -612,6 +755,13 @@ document.addEventListener('click', event => {
   if (action === 'new-note') edit('note');
   if (action === 'new-class') edit('class');
   if (action === 'new-log') edit('log');
+  for (const [kind, list] of Object.entries({task: 'tasks', habit: 'habits', subject: 'subjects'})) {
+    if (action === 'new-' + kind) edit(kind);
+    if (action === 'edit-' + kind) {
+      const entry = state[list].find(item => item.id === itemId);
+      if (entry) edit(kind, entry);
+    }
+  }
   if (action === 'close') closeDialog();
   if (action === 'install') void install();
   if (action === 'edit-note') {
@@ -627,7 +777,7 @@ document.addEventListener('click', event => {
     if (entry) showLog(entry);
   }
   if (action === 'delete-item') {
-    const label = {class: 'class', note: 'note', log: 'time entry'}[editContext.kind];
+    const label = editContext.kind === 'log' ? 'time entry' : editContext.kind;
     openDialog('Delete this ' + label + '?', `<div class="dialog-actions">${button('Cancel', 'cancel-delete')}${button('Delete', 'confirm-delete', {style: 'subdued danger'})}</div>`, editContext);
   }
   if (action === 'cancel-delete') {
@@ -637,7 +787,7 @@ document.addEventListener('click', event => {
   }
   if (action === 'confirm-delete') {
     const {kind, item} = editContext;
-    const key = {class: 'classes', note: 'notes', log: 'logs'}[kind];
+    const key = {class: 'classes', note: 'notes', log: 'logs', task: 'tasks', habit: 'habits', subject: 'subjects'}[kind];
     state[key] = state[key].filter(entry => entry.id !== item.id);
     closeDialog();
     changed('Deleted.');
@@ -649,9 +799,13 @@ document.addEventListener('click', event => {
   }
   if (action === 'start-from-home') {
     startFocus();
+    save();
     setPage('focus');
   }
-  if (action === 'start-focus') startFocus();
+  if (action === 'start-focus') {
+    startFocus();
+    changed();
+  }
   if (action === 'pause-focus') {
     const timer = state.timer;
     const left = remaining(timer);
@@ -660,7 +814,7 @@ document.addEventListener('click', event => {
     timer.ends = null;
     changed();
   }
-  if (action === 'mode' && (!state.timer.id || state.timer.finished) && Object.hasOwn(modes, mode)) {
+  if (action === 'mode' && (!state.timer.id || state.timer.finished) && Object.hasOwn(timerLabels, mode)) {
     selectMode(mode);
     changed();
   }
@@ -668,14 +822,33 @@ document.addEventListener('click', event => {
     selectMode(state.timer.mode);
     changed();
   }
+  if (action === 'countdown-preset') {
+    setCountdown(Number(target.dataset.minutes));
+    $('[data-action="countdown-preset"][aria-pressed="true"]')?.focus();
+  }
+  if (action === 'fullscreen') void fullscreen(!main.classList.contains('timer-fullscreen'));
+  if (action === 'progress-range') {
+    progressRange = Number(target.dataset.days);
+    const panel = $('.progress-panel');
+    panel.outerHTML = progressPanel(new Date());
+    $('[data-action="progress-range"][aria-pressed="true"]').focus();
+  }
+  if (action === 'check-habit') {
+    const habit = state.habits.find(item => item.id === itemId);
+    const date = target.dataset.date;
+    if (!habit || date > dayInput()) return;
+    habit.days = habit.days.includes(date) ? habit.days.filter(day => day !== date) : [...habit.days, date];
+    changed();
+    $(`[data-action="check-habit"][data-id="${CSS.escape(itemId)}"][data-date="${date}"]`)?.focus();
+  }
   if (action === 'start-watch' && !state.watch.started) {
-    state.watch = {started: Date.now(), label: $('#watch-label').value.trim()};
+    state.watch = {started: Date.now(), label: $('#watch-label').value.trim(), subject: subjectFrom($('#watch-subject').value)};
     changed();
   }
   if (action === 'stop-watch' && state.watch.started) {
-    const {started, label} = state.watch;
+    const {started, label, subject} = state.watch;
     const seconds = Math.max(1, Math.round((Date.now() - started) / 1000));
-    state.logs.push({id: id(), kind: 'watch', label: label || 'Study session', started, seconds});
+    state.logs.push({id: id(), kind: 'watch', label: label || 'Study session', started, seconds, subject});
     state.watch = {...base.watch};
     changed('Study session saved.');
   }
@@ -687,10 +860,46 @@ document.addEventListener('submit', event => {
   event.preventDefault();
   if (form.dataset.form === 'edit') submitEdit(form);
   if (form.dataset.form === 'settings') {
-    state.settings = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, Number(value)]));
+    const data = new FormData(form);
+    for (const mode of Object.keys(modes)) state.settings[mode] = Number(data.get(mode));
+    state.settings.autoBreaks = data.has('autoBreaks');
     if (!state.timer.id && !state.timer.finished) selectMode(state.timer.mode);
     changed('Session lengths saved.');
   }
+  if (form.dataset.form === 'countdown') setCountdown(Number(form.elements.minutes.value));
+  if (form.dataset.form === 'study-goal') {
+    state.settings.weeklyMinutes = Number(form.elements.minutes.value);
+    changed('Weekly study goal saved.');
+  }
+  if (form.dataset.form === 'log-subject') {
+    const log = state.logs.find(item => item.id === editContext?.item?.id);
+    if (!log) return closeDialog();
+    log.subject = subjectFrom(form.elements.subject.value, log.subject);
+    closeDialog();
+    changed('Session subject saved.');
+  }
+});
+
+document.addEventListener('change', event => {
+  const target = event.target;
+  if (target.id === 'timer-subject') {
+    state.timer.subject = subjectFrom(target.value, state.timer.subject);
+    save();
+  }
+  if (target.dataset.task) {
+    const task = state.tasks.find(item => item.id === target.dataset.task);
+    if (!task) return;
+    task.done = target.checked;
+    changed();
+    $(`[data-task="${CSS.escape(task.id)}"]`)?.focus();
+  }
+});
+
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement !== main && main.classList.contains('timer-fullscreen')) void fullscreen(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && main.classList.contains('timer-fullscreen')) void fullscreen(false);
 });
 
 document.addEventListener('input', event => {
@@ -708,6 +917,7 @@ $('#today-date').addEventListener('click', () => {
 window.addEventListener('hashchange', () => {
   if (location.hash === '#main') return;
   page = route();
+  if (page !== 'focus' && main.classList.contains('timer-fullscreen')) void fullscreen(false);
   if (dialog.open) closeDialog();
   render();
   main.focus({preventScroll: true});
