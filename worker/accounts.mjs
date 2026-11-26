@@ -13,7 +13,7 @@ async function studdeRole(env, request, profile) {
   if (assignment) return assignment.role;
   if (email === emailKey(env.TUTOR_REVIEWER_EMAIL)) return 'manager';
   const application = profile === undefined ? await applicationFor(env, user) : profile;
-  return application?.status === 'approved' ? 'tutor' : 'student';
+  return application?.status === 'approved' && !application.removed_at ? 'tutor' : 'student';
 }
 
 async function accountApi(request, env, url) {
@@ -32,7 +32,7 @@ async function accountApi(request, env, url) {
     const rows = await env.DB.prepare(
       "SELECT email, role FROM studde_roles WHERE email != ? UNION ALL " +
       "SELECT DISTINCT a.account_email AS email, 'tutor' AS role FROM tutor_applications a " +
-      "WHERE a.status = 'approved' AND a.account_email NOT IN (?, ?) AND NOT EXISTS (" +
+      "WHERE a.status = 'approved' AND a.removed_at IS NULL AND a.account_email NOT IN (?, ?) AND NOT EXISTS (" +
       "SELECT 1 FROM studde_roles r WHERE r.email = a.account_email) ORDER BY email"
     ).bind(configuredAdmin(env), configuredAdmin(env), emailKey(env.TUTOR_REVIEWER_EMAIL)).all();
     return json({assignments: rows.results});

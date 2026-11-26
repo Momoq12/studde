@@ -37,11 +37,22 @@ function reviewQueue(items) {
       '" aria-label="Decline ' + text(item.name) + '">Decline</button></div></article>').join('') : '<p class="muted">No applications waiting for review.</p>') + '</section>';
 }
 
-function panel({profile, slots, reviewer, reviews, canTeach}) {
+function managedTutors(items) {
+  return '<section class="card tutor-profile-panel"><h2>Approved tutors</h2>' +
+    (items.length ? items.map(item => '<article class="tutor-review"><h3>' + text(item.name) + '</h3><p class="muted">' + text(item.subject) + '</p>' +
+      '<details class="tutor-remove"><summary class="button subdued danger" aria-label="Remove tutor ' + text(item.name) + '">Remove tutor</summary>' +
+      '<p>Remove ' + text(item.name) + ' from Browse tutors and end their teaching access? Existing bookings will remain.</p>' +
+      '<div class="booking-actions"><button type="button" class="button subdued" data-tutor-remove-cancel>Cancel</button>' +
+      '<button type="button" class="button subdued danger" data-tutor-remove="' + text(item.id) + '" aria-label="Confirm removal of ' +
+      text(item.name) + '">Confirm removal</button></div></details></article>').join('') : '<p class="muted">No approved tutors to manage.</p>') + '</section>';
+}
+
+function panel({profile, slots, reviewer, reviews, canTeach, canRemove, managed}) {
   const status = {
     submitted: 'Application under review.',
     approved: canTeach ? 'Your profile is listed in Browse tutors. Add upcoming times so students can see when you teach.' : 'Ask the Studde admin to enable Tutor access for your approved profile.',
-    declined: 'Your last application was declined. You can update it and apply again.'
+    declined: 'Your last application was declined. You can update it and apply again.',
+    removed: 'Your tutor profile was removed. You can submit a new application for review.'
   }[profile?.status];
   return '<div class="teach-layout"><section class="card tutor-profile-panel"><h2>Tutor profile</h2>' +
     (status ? '<p class="tutor-notice" role="status">' + status + '</p>' :
@@ -49,7 +60,7 @@ function panel({profile, slots, reviewer, reviews, canTeach}) {
     (profile?.status === 'approved' ? '<h3>' + text(profile.name) + '</h3><p>' + text(profile.subject) + ' · ' + amount(profile.amount) +
       ' / ' + profile.minutes + ' min</p><p class="muted">' + text(profile.bio) + '</p>' : applicationForm(profile)) +
     '</section>' + (canTeach ? availability(profile, slots) : '') +
-    (reviewer ? reviewQueue(reviews) : '') + '</div>';
+    (reviewer ? reviewQueue(reviews) : '') + (canRemove ? managedTutors(managed) : '') + '</div>';
 }
 
 export function mountTutorApplication(root, api, notify) {
@@ -96,6 +107,27 @@ export function mountTutorApplication(root, api, notify) {
   }, {signal});
 
   root.addEventListener('click', async event => {
+    const cancel = event.target.closest('[data-tutor-remove-cancel]');
+    if (cancel) {
+      const disclosure = cancel.closest('details');
+      disclosure.open = false;
+      disclosure.querySelector('summary').focus();
+      return;
+    }
+    const remove = event.target.closest('[data-tutor-remove]');
+    if (remove) {
+      if (remove.disabled) return;
+      remove.disabled = true;
+      try {
+        const result = await api('/application/remove-tutor', {id: remove.dataset.tutorRemove});
+        paint(result);
+        if (!signal.aborted) notify('Tutor removed from Browse tutors.');
+      } catch (error) {
+        if (!signal.aborted) notify(error.message, true);
+        remove.disabled = false;
+      }
+      return;
+    }
     const action = event.target.closest('[data-tutor-review], [data-tutor-slot-remove]');
     if (!action || action.disabled) return;
     const removal = action.dataset.tutorSlotRemove;

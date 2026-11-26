@@ -6,6 +6,8 @@ The private deployment starts with sample listings. Students can reserve a demo 
 
 Open **Tutors → Become a tutor** to submit a profile. A Studde reviewer can approve or decline applications. Approved profiles appear in Browse tutors immediately. Tutors can then add online meeting times in Nepal time. Studde releases meeting links after payment verification.
 
+The Admin can remove a profile under **Tutors → Become a tutor → Approved tutors**. Removal hides the profile, withdraws its availability, and ends Tutor access. Existing bookings stay accessible. A removed tutor can apply again and add new times after approval.
+
 `STUDDE_ADMIN_EMAIL` identifies the Studde admin. Set it as a Sites runtime secret. The Admin can assign Student, Manager, and Tutor roles from **Account**. Admins and Managers can review tutor applications. An approved student becomes a Tutor. A stored Student assignment made after approval removes availability access until the Admin restores it. Existing `TUTOR_REVIEWER_EMAIL` configurations continue to identify a Manager when the account has no explicit assignment.
 
 Accounts use the verified email from Sites sign-in. Site sharing controls who can sign in. Account roles control what authorized people can do inside Studde.

@@ -16,11 +16,31 @@
   <link rel="stylesheet" href="tutor-directory.css">
   <link rel="stylesheet" href="account.css">
   <link rel="stylesheet" href="ranked.css">
+  <link rel="stylesheet" href="cover.css">
+  <script type="module" src="cover.mjs"></script>
   <script type="module" src="studde.mjs"></script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
+  <section class="book-cover" aria-label="Open Studde" hidden>
+    <a class="book-entry" href="#overview" aria-label="Open Studde planner">
+      <span class="book-object" aria-hidden="true">
+        <span class="book-back"></span>
+        <span class="book-block"></span>
+        <span class="book-leaf"><span>Studde</span><span>Study planner</span></span>
+        <span class="book-lid">
+          <span class="book-front">
+            <span class="book-brand">Studde</span>
+            <span class="book-edition">Study planner</span>
+            <span class="book-rule"></span>
+          </span>
+          <span class="book-inside"></span>
+        </span>
+      </span>
+      <span class="book-instruction">Open planner</span>
+    </a>
+  </section>
   <div class="shell">
+    <a class="skip" href="#main">Skip to content</a>
     <header class="topbar">
       <div class="topbar-inner">
         <a class="brand" href="#overview" aria-label="Studde home"><img src="icon-192.png" width="32" height="32" alt=""><span>Studde</span></a>

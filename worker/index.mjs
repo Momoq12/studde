@@ -102,7 +102,7 @@ async function holdBooking(env, tutor, slot, mode, provider, student) {
     "INSERT INTO tutor_bookings (id, student_id, tutor_id, tutor_account, tutor_name, subject, starts_at, minutes, amount, mode, status, meeting_label, meeting_url, created_at, payment_provider, payment_product_code, payment_id, payment_url, payment_expires_at) " +
     "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? " +
     "WHERE (? IS NULL OR EXISTS (SELECT 1 FROM tutor_availability v JOIN tutor_applications a ON a.id = v.tutor_id " +
-    "WHERE v.id = ? AND v.tutor_id = ? AND v.starts_at = ? AND a.status = 'approved' " +
+    "WHERE v.id = ? AND v.tutor_id = ? AND v.starts_at = ? AND v.withdrawn_at IS NULL AND a.status = 'approved' AND a.removed_at IS NULL " +
     "AND NOT EXISTS (SELECT 1 FROM studde_roles r WHERE r.email = a.account_email AND r.role = 'student'))) " +
     "AND NOT EXISTS (SELECT 1 FROM tutor_bookings WHERE tutor_id = ? AND mode = ? AND status IN ('pending', 'confirmed') AND starts_at < ? AND starts_at + minutes * 60000 > ?) " +
     "ON CONFLICT DO NOTHING"

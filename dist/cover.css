@@ -1,0 +1,137 @@
+body:has(.book-cover:not([hidden])) { overflow: hidden; }
+
+.book-cover {
+  --cover-ink: #e0e7d9;
+  --cover-cloth: #244a3b;
+  --cover-paper: #e8e9dd;
+  --cover-rule: #9bb19f;
+  --open-time: 780ms;
+  position: fixed;
+  inset: 0;
+  z-index: 16;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 16px;
+  background: #182c25;
+  color: var(--cover-ink);
+}
+
+.book-entry {
+  --book-width: min(288px, 66vw, 54svh);
+  display: grid;
+  justify-items: center;
+  gap: 24px;
+  width: fit-content;
+  padding: 16px;
+  border-radius: 4px;
+  perspective: 960px;
+}
+.book-entry:focus-visible { outline-color: var(--cover-ink); }
+.book-object {
+  position: relative;
+  display: block;
+  width: var(--book-width);
+  aspect-ratio: 3 / 4;
+  transform: rotate(-7deg);
+  transform-style: preserve-3d;
+  transition: transform 180ms ease-out;
+}
+.book-entry:hover .book-object, .book-entry:focus-visible .book-object { transform: rotate(-4deg); }
+.book-back, .book-block, .book-leaf, .book-lid, .book-front, .book-inside {
+  position: absolute;
+  display: block;
+}
+.book-back {
+  inset: 4px -9px -11px 1px;
+  border-radius: 4px 6px 6px 4px;
+  border: 1px solid #456051;
+  background: #1f4335;
+  box-shadow: 13px 19px 28px #0c1a14a6;
+}
+.book-block {
+  inset: 5px -7px -7px 5px;
+  border-radius: 2px 4px 4px 2px;
+  background: repeating-linear-gradient(0deg, #d4d8c9 0 1px, var(--cover-paper) 1px 3px);
+}
+.book-leaf {
+  inset: 3px -4px -4px 4px;
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  border: 1px solid #c5cbbe;
+  border-radius: 2px 4px 4px 2px;
+  background: var(--cover-paper);
+  color: #294236;
+  text-align: center;
+}
+.book-leaf span:first-child { font: 500 clamp(1.5rem, 5vw, 2.5rem)/1 var(--display); }
+.book-leaf span:last-child { font-size: .875rem; }
+.book-lid {
+  inset: 0;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+}
+.book-front, .book-inside {
+  inset: 0;
+  border: 1px solid #6e8878;
+  border-radius: 3px 6px 6px 3px;
+  backface-visibility: hidden;
+}
+.book-front {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: start;
+  gap: 8px;
+  padding: 16%;
+  border-inline-start: 12px solid #193b30;
+  background: repeating-linear-gradient(90deg, #ffffff08 0 1px, transparent 1px 3px), var(--cover-cloth);
+}
+.book-front::before {
+  content: '';
+  position: absolute;
+  inset: 6%;
+  border: 1px solid var(--cover-rule);
+  pointer-events: none;
+}
+.book-inside {
+  background: #b4c4af;
+  transform: rotateY(180deg);
+}
+.book-brand { font: 500 clamp(1.8rem, 8vw, 3.3rem)/1 var(--display); letter-spacing: -.065em; }
+.book-edition { font-size: .875rem; }
+.book-rule { width: 40px; border-top: 1px solid var(--cover-rule); margin-block-start: 8px; }
+.book-instruction { font-size: .9rem; text-underline-offset: 5px; }
+.book-entry:hover .book-instruction, .book-entry:focus-visible .book-instruction { text-decoration: underline; }
+
+.book-cover[data-opening] { animation: cover-reveal var(--open-time) ease-out both; pointer-events: none; }
+.book-cover[data-opening] .book-object { animation: book-align var(--open-time) ease-out both; }
+.book-cover[data-opening] .book-lid { animation: book-open var(--open-time) cubic-bezier(.21,.65,.24,1) both; }
+.book-cover[data-opening] .book-instruction { visibility: hidden; }
+
+@keyframes book-align {
+  to { transform: translateX(20%) rotate(0); }
+}
+@keyframes book-open {
+  to { transform: rotateY(-164deg); }
+}
+@keyframes cover-reveal {
+  0%, 53% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (max-width: 480px), (max-height: 520px) {
+  .book-entry { gap: 16px; }
+  .book-front { padding: 12%; border-inline-start-width: 8px; }
+  .book-brand { font-size: clamp(1.4rem, 10svh, 2.75rem); }
+}
+@media (max-width: 480px) {
+  @keyframes book-align {
+    to { transform: translateX(28%) scale(.78) rotate(0); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-object { transition: none; }
+  .book-cover[data-opening], .book-cover[data-opening] .book-object, .book-cover[data-opening] .book-lid { animation: none; }
+}

@@ -77,6 +77,9 @@
 .tutor-profile-panel textarea { min-height: 112px; }
 .tutor-profile-panel .tutor-notice { margin: 0; }
 .tutor-review { display: grid; gap: 8px; padding: 16px 0 0; border-top: 1px solid var(--line); }
+.tutor-remove > summary { width: fit-content; }
+.tutor-remove > summary::-webkit-details-marker { display: none; }
+.tutor-remove > p { margin-block-start: 8px; }
 .tutor-availability { list-style: none; display: grid; margin: 0; padding: 0; }
 .tutor-availability li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
 
