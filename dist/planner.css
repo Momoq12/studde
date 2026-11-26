@@ -160,20 +160,17 @@ h3 { font-weight: 700; font-size: 1rem; line-height: 1.35; }
 .card-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 16px; }
 .card-heading h2 { min-width: 0; }
 .card-heading .button { flex-shrink: 0; }
-.orbital-dial {
-  position: relative;
+.hourglass {
   display: grid;
-  place-items: center;
-  width: min(100%, 544px);
-  aspect-ratio: 1;
-  margin: -8px auto -16px;
+  justify-items: center;
+  width: min(100%, 384px);
+  margin: 8px auto 24px;
 }
-.dial-inner { position: relative; display: grid; justify-items: center; gap: 8px; }
+.hourglass-reading { display: grid; justify-items: center; gap: 8px; }
 .dial-time, .stopwatch-time { font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1; letter-spacing: -.05em; }
 .dial-time { font-size: clamp(2.2rem, 5vw, 4.5rem); font-weight: 520; }
-.dial-label { font-size: .875rem; color: var(--muted); }
-.dial-minutes { font-size: .875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.orbit-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.hourglass-mode { font-size: .875rem; color: var(--muted); }
+.hourglass-art { display: block; width: 100%; height: auto; }
 
 .empty { display: grid; justify-items: start; gap: 8px; padding: 8px 0 16px; }
 .empty h3 { font-size: 1rem; }
@@ -208,9 +205,10 @@ h3 { font-weight: 700; font-size: 1rem; line-height: 1.35; }
 .mode-tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
 .mode-tabs .button { border: 0; border-block-end: 2px solid transparent; border-radius: 0; }
 .mode-tabs .button[aria-pressed='true'] { border-block-end-color: var(--accent); color: var(--accent); }
-.focus-page .orbital-dial { width: min(100%, 392px); margin-block: -8px -12px; }
+.focus-page .hourglass { width: min(100%, 256px); margin-block: 0 8px; }
 .focus-page .dial-time { font-size: clamp(2rem, 5.6vw, 3.5rem); }
 .timer-status { font-size: .925rem; }
+.focus-page .action-row { margin-top: 12px; }
 .focus-settings { display: grid; gap: 16px; }
 .stopwatch-time { font-size: clamp(2.3rem, 6vw, 3.2rem); font-weight: 650; margin: 16px 0; }
 .session-history { margin-block-start: 24px; }
@@ -289,11 +287,11 @@ dialog::backdrop { background: #14282099; }
   .study-spread > * { grid-area: auto; }
   .spread-heading h1 { font-size: clamp(2.75rem, 9vw, 4rem); }
   .spread-heading h1 span { display: inline; }
-  .plate-header, .plate-actions, .orbital-dial { max-width: 448px; }
+  .plate-header, .plate-actions { max-width: 448px; }
+  .hourglass { max-width: 288px; }
   .dial-time { font-size: clamp(2.2rem, 8vw, 3.65rem); }
   .focus-layout { grid-template-columns: minmax(0, 1fr); row-gap: 32px; }
   .focus-layout > :nth-child(n) { grid-column: auto; }
-  .focus-page .orbital-dial { width: min(100%, 320px); }
   .focus-page .dial-time { font-size: clamp(2rem, 8vw, 3rem); }
   .mode-tabs { gap: 4px; }
   .mode-tabs .button { padding-inline: 8px; }

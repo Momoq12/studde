@@ -175,8 +175,8 @@ function render() {
   updateClocks();
 }
 
-function dial() {
-  return `<div class="orbital-dial" data-dial><canvas class="orbit-art" width="640" height="640" aria-hidden="true"></canvas><div class="dial-inner"><span class="dial-time" data-pomodoro></span><span class="dial-label">${modes[state.timer.mode]}</span><span class="dial-minutes" data-minutes></span></div></div>`;
+function hourglass() {
+  return `<div class="hourglass" data-hourglass><canvas class="hourglass-art" width="384" height="352" aria-hidden="true"></canvas><div class="hourglass-reading"><span class="dial-time" data-pomodoro></span><span class="hourglass-mode">${modes[state.timer.mode]}</span></div></div>`;
 }
 
 function classesFor(day) {
@@ -209,7 +209,7 @@ function overview(now) {
     </header>
     <section class="focus-plate" aria-labelledby="overview-focus">
       <div class="plate-header"><h2 id="overview-focus">Pomodoro</h2><p>${status}</p></div>
-      ${dial()}
+      ${hourglass()}
       <div class="plate-actions">${start}</div>
     </section>
     <div class="study-ledger">
@@ -274,7 +274,7 @@ function focus() {
     `<div class="split focus-layout"><section class="card focus-page" aria-label="Session timer">
       <div class="mode-tabs" role="group" aria-label="Timer mode">${Object.entries(modes).map(([mode, label]) =>
         button(label, 'mode', {data: `data-mode="${mode}" aria-pressed="${timer.mode === mode}"`, disabled: Boolean(timer.id && !timer.finished && timer.mode !== mode)})).join('')}</div>
-      ${dial()}<p class="muted timer-status">${timer.finished ? (timer.mode === 'focus' ? 'Focus session added to your time log.' : 'Break complete.') : timer.ends ? 'Session in progress' : timer.id ? 'Paused' : 'Ready to start'}</p>
+      ${hourglass()}<p class="muted timer-status">${timer.finished ? (timer.mode === 'focus' ? 'Focus session added to your time log.' : 'Break complete.') : timer.ends ? 'Session in progress' : timer.id ? 'Paused' : 'Ready to start'}</p>
       <div class="action-row">${action}${button('Reset', 'reset-focus', {disabled: !timer.id && !timer.finished})}</div>
     </section><section class="card">${cardHead('Session lengths')}
       <form class="form-grid" data-form="settings"><div class="focus-settings">${Object.entries(modes).map(([mode, label]) =>
@@ -317,90 +317,85 @@ function remaining(timer = state.timer, at = Date.now()) {
   return timer.ends ? Math.max(0, (timer.ends - at) / 1000) : timer.left;
 }
 
-let orbitPaths;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let glassOutline;
 
-function paintOrbit(canvas, minutes, complete, fraction) {
-  const frame = minutes + '/' + complete + '/' + Math.floor(fraction * 240);
+function paintHourglass(canvas, progress, flowTime) {
+  const frame = Math.round(progress * 10000) + '/' + (flowTime ?? 'still');
   if (canvas.dataset.frame === frame) return;
   const context = canvas.getContext('2d');
   if (!context) return;
-  if (orbitPaths?.minutes !== minutes) {
-    const base = new Path2D();
-    const arms = Array.from({length: minutes}, (_, minute) => {
-      const arm = new Path2D();
-      traceSpiral(arm, minute, minutes);
-      base.addPath(arm);
-      return arm;
-    });
-    orbitPaths = {minutes, base, arms, complete: -1};
-  }
-  if (orbitPaths.complete !== complete) {
-    const lit = new Path2D();
-    for (const arm of orbitPaths.arms.slice(0, complete)) lit.addPath(arm);
-    Object.assign(orbitPaths, {complete, lit});
-  }
+  glassOutline ??= new Path2D(
+    'M116 32 H268 C268 112 196 145 196 176 C196 207 268 240 268 320 H116 ' +
+    'C116 240 188 207 188 176 C188 145 116 112 116 32 Z'
+  );
   canvas.dataset.frame = frame;
-  context.clearRect(0, 0, 640, 640);
-  context.save();
-  context.translate(320, 320);
-  context.lineCap = 'round';
-  const width = Math.min(2.4, 68 / minutes);
-  context.lineWidth = width;
-  context.strokeStyle = '#9aaba3';
-  context.stroke(orbitPaths.base);
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = '#fcfcfa';
+  context.fill(glassOutline);
 
-  // Both paths use the same glow, so an arm keeps its appearance at the minute boundary.
-  const current = orbitPaths.arms[complete];
-  const layers = [
-    ['#48bb8e', width * 3.8, .24],
-    ['#237a5c', width * 1.5, 1],
-    ['#baf5d5', width * .65, 1]
-  ];
-  for (const [color, strokeWidth, opacity] of layers) {
-    context.strokeStyle = color;
-    context.lineWidth = strokeWidth;
-    if (complete > 0) {
-      context.globalAlpha = opacity;
-      context.stroke(orbitPaths.lit);
+  // The sand surfaces follow the tapered chambers while the fill stays inside the glass.
+  const upperSurface = 176 - 134 * Math.sqrt(1 - progress);
+  const lowerSurface = 320 - 140 * (1 - Math.sqrt(1 - progress));
+  const mound = 14 * Math.sin(Math.PI * progress);
+  context.save();
+  context.clip(glassOutline);
+  context.fillStyle = '#a2b397';
+  if (progress < 1) context.fillRect(116, upperSurface, 152, 176 - upperSurface);
+  if (progress > 0) {
+    context.beginPath();
+    context.moveTo(116, lowerSurface);
+    context.quadraticCurveTo(162, lowerSurface, 192, lowerSurface - mound);
+    context.quadraticCurveTo(222, lowerSurface, 268, lowerSurface);
+    context.lineTo(268, 320);
+    context.lineTo(116, 320);
+    context.closePath();
+    context.fill();
+  }
+
+  if (flowTime !== null) {
+    const end = lowerSurface - mound;
+    const offset = reducedMotion.matches ? 0 : (flowTime * 25) % 9;
+    context.fillStyle = '#52745e';
+    context.beginPath();
+    for (let y = 179 + offset; y < end; y += 9) {
+      context.moveTo(193.25, y);
+      context.arc(192, y, 1.25, 0, 2 * Math.PI);
     }
-    if (current && fraction > 0) {
-      context.globalAlpha = opacity * fraction;
-      context.stroke(current);
-    }
+    context.fill();
   }
   context.restore();
-}
 
-function traceSpiral(context, minute, minutes) {
-  const start = 2 * Math.PI * minute / minutes - Math.PI / 2;
-  for (let point = 0; point <= 48; point += 1) {
-    const fraction = point / 48;
-    const radius = 151 + 145 * fraction;
-    const angle = start + 4.1 * fraction;
-    const x = radius * Math.cos(angle);
-    const y = radius * Math.sin(angle);
-    if (point === 0) {
-      context.moveTo(x, y);
-    } else {
-      context.lineTo(x, y);
-    }
+  context.strokeStyle = '#52665b';
+  context.lineWidth = 2;
+  context.stroke(glassOutline);
+  context.strokeStyle = '#c1cbc1';
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.moveTo(130, 46);
+  context.quadraticCurveTo(132, 80, 153, 105);
+  context.moveTo(231, 247);
+  context.quadraticCurveTo(252, 272, 254, 306);
+  context.stroke();
+
+  for (const y of [24, 320]) {
+    context.fillStyle = '#273f35';
+    context.fillRect(104, y, 176, 8);
+    context.fillStyle = '#718378';
+    context.fillRect(108, y + 2, 168, 1);
   }
 }
 
 function updateClocks() {
   const timer = state.timer;
   const left = remaining();
-  const minutes = Math.ceil(timer.duration / 60);
-  const elapsed = Math.min(minutes, Math.max(0, (timer.duration - left) / 60));
-  const complete = Math.floor(elapsed);
-  for (const dialElement of document.querySelectorAll('[data-dial]')) {
-    const time = $('[data-pomodoro]', dialElement);
+  const elapsed = Math.min(timer.duration, Math.max(0, timer.duration - left));
+  const running = Boolean(timer.ends && left > 0);
+  for (const glass of document.querySelectorAll('[data-hourglass]')) {
+    const time = $('[data-pomodoro]', glass);
     const next = clockString(Math.ceil(left));
     if (time.textContent !== next) time.textContent = next;
-    const minuteLabel = $('[data-minutes]', dialElement);
-    const progressLabel = `${complete} / ${minutes} min`;
-    if (minuteLabel.textContent !== progressLabel) minuteLabel.textContent = progressLabel;
-    paintOrbit($('.orbit-art', dialElement), minutes, complete, elapsed - complete);
+    paintHourglass($('.hourglass-art', glass), elapsed / timer.duration, running ? elapsed : null);
   }
   const watchElement = $('[data-watch]');
   if (watchElement) watchElement.textContent = clockString(state.watch.started ? Math.floor(Math.max(0, Date.now() - state.watch.started) / 1000) : 0, true);
