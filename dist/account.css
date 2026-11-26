@@ -1,0 +1,25 @@
+.account-link { flex-shrink: 0; }
+.account-link[aria-current='page'] { background: var(--wash); border-color: var(--accent); color: var(--accent); }
+.account-content { display: grid; gap: 32px; max-width: 768px; }
+.account-panel { display: grid; gap: 16px; }
+.account-facts { display: grid; margin: 0; border-top: 1px solid var(--line); }
+.account-facts > div { display: grid; grid-template-columns: minmax(56px, 104px) minmax(0, 1fr); gap: 12px; align-items: baseline; border-bottom: 1px solid var(--line); padding: 8px 0; }
+.account-facts dt { font-size: .875rem; color: var(--muted); }
+.account-facts dd { margin: 0; overflow-wrap: anywhere; font-weight: 650; }
+.account-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.account-role-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(112px, 168px); gap: 12px; align-items: end; }
+.account-role-status { color: var(--accent); overflow-wrap: anywhere; }
+.account-role-status.form-error { color: #87262d; }
+.account-role-table { width: 100%; border-collapse: collapse; text-align: start; table-layout: fixed; }
+.account-role-table th, .account-role-table td { border-block-start: 1px solid var(--line); padding: 8px 8px 8px 0; text-align: start; overflow-wrap: anywhere; }
+.account-role-table th { font-size: .875rem; color: var(--muted); }
+.account-role-table :is(th, td):last-child { width: 92px; }
+@media (max-width: 800px) {
+  .account-link { min-width: 44px; padding-inline: 8px; }
+  .account-link span { display: none; }
+}
+@media (max-width: 480px) {
+  .top-date { min-width: 44px; }
+  .top-date span { display: none; }
+  .account-role-fields { grid-template-columns: minmax(0, 1fr); }
+}

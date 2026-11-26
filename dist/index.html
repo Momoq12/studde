@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eef1ef">
+  <meta name="description" content="Plan your classes, organize your notes, and make time to focus.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Studde</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preload" href="fraunces.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="planner.css">
+  <link rel="stylesheet" href="tutor-directory.css">
+  <link rel="stylesheet" href="account.css">
+  <script type="module" src="studde.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Workspace">
+      <a class="brand" href="#overview" aria-label="Studde home"><img src="icon-192.png" width="38" height="38" alt=""><span>Studde</span></a>
+      <nav id="nav" aria-label="Main navigation"></nav>
+      <div class="sidebar-bottom">
+        <button type="button" class="install" data-action="install" hidden></button>
+        <div class="local-state">Planner saved on this device</div>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <a class="brand mobile-brand" href="#overview" aria-label="Studde home"><img src="icon-192.png" width="32" height="32" alt=""><span>Studde</span></a>
+        <span id="breadcrumb" class="breadcrumb"></span>
+        <div class="top-actions">
+          <button type="button" class="button subdued mobile-install" data-action="install" aria-label="Install app" hidden></button>
+          <button type="button" class="button subdued top-date" id="today-date"></button>
+          <a class="button subdued account-link" id="account-link" href="#account" aria-label="Account">Account</a>
+        </div>
+      </header>
+      <main id="main" tabindex="-1"><p class="muted" role="status">Loading Studde…</p></main>
+    </div>
+  </div>
+  <dialog id="editor" aria-labelledby="dialog-title"></dialog>
+  <dialog id="tutor-dialog" aria-labelledby="tutor-dialog-title"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript>Studde needs JavaScript to save your planner and run timers.</noscript>
+</body>
+</html>

@@ -1,0 +1,101 @@
+.tutor-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.tutor-switch .button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding-inline: 12px; }
+.tutor-switch [aria-pressed='true'] { border-bottom-color: var(--accent); background: var(--wash); color: var(--accent); }
+.tutor-notice {
+  padding: 12px 16px;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--wash);
+  color: var(--ink);
+  margin-bottom: 16px;
+  font-size: .925rem;
+}
+.tutor-notice.error { background: #f6e5e5; border-color: #87262d; color: #71242a; }
+.tutor-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 224px); align-items: end; gap: 16px; margin-bottom: 16px; }
+.tutor-count { margin-bottom: 8px; font-size: .875rem; }
+.tutor-count:empty { margin: 0; }
+.tutor-directory { border-top: 1px solid var(--line); }
+.tutor-directory .tutor-empty { border-top: 0; }
+.tutor-card {
+  display: grid;
+  grid-template-columns: minmax(128px, .8fr) minmax(120px, 1.25fr) auto;
+  gap: 16px;
+  align-items: center;
+  min-height: 88px;
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
+}
+.tutor-card:focus-within { border-bottom-color: var(--border); }
+.tutor-profile, .tutor-bio { min-width: 0; overflow-wrap: anywhere; }
+.tutor-profile h3 { font: 510 1.3rem/1.15 var(--display); letter-spacing: -.025em; }
+.tutor-profile p, .tutor-bio { color: var(--muted); font-size: .9rem; }
+.tutor-profile p { margin-top: 4px; }
+.tutor-card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tutor-card-bottom small { color: var(--muted); white-space: nowrap; display: block; }
+.tutor-card-bottom strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tutor-card-bottom .button { white-space: nowrap; }
+.tutor-booking-list { display: grid; }
+.tutor-booking-card { display: grid; gap: 8px 16px; grid-template-columns: minmax(0, 1fr) auto; align-items: start; padding: 16px 0; }
+.tutor-booking-card p { margin-top: 4px; font-size: .9rem; }
+.tutor-badge { display: inline-flex; align-items: center; justify-self: end; background: #dde6e0; color: var(--ink); padding: 4px 8px; font-weight: 650; font-size: .83rem; }
+.tutor-badge.confirmed { background: #d6eadd; color: #174d35; }
+.tutor-badge.pending { background: #f2e9d4; color: #634e22; }
+.booking-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.tutor-booking-card .booking-actions { justify-content: flex-end; margin: 0; }
+.booking-reference { font-variant-numeric: tabular-nums; }
+.tutor-empty { display: grid; gap: 8px; justify-items: start; padding-bottom: 16px; }
+.tutor-teaching { display: grid; gap: 16px; margin-top: 24px; }
+.tutor-close { font-size: 1.4rem; min-width: 44px; }
+.tutor-dialog-content { margin-top: 16px; }
+.tutor-dialog-content .tutor-notice { margin: 0; }
+.tutor-slot-group { min-width: 0; border: 0; margin: 0; padding: 0; }
+.tutor-slot-group legend { margin-bottom: 8px; font: 650 .925rem/1.4 'DM Sans', sans-serif; }
+.tutor-slot-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.tutor-slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.tutor-slot:hover { background: var(--bg); }
+.tutor-slot:has(:checked) { border-color: var(--accent); background: var(--wash); color: var(--accent); }
+.tutor-slot:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tutor-slot input { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
+.tutor-slot input:focus-visible { outline: none; }
+.teach-layout { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; gap: 24px; }
+.tutor-profile-panel { display: grid; gap: 16px; overflow-wrap: anywhere; }
+.tutor-profile-panel textarea { min-height: 112px; }
+.tutor-profile-panel .tutor-notice { margin: 0; }
+.tutor-review { display: grid; gap: 8px; padding: 16px 0 0; border-top: 1px solid var(--line); }
+.tutor-availability { list-style: none; display: grid; margin: 0; padding: 0; }
+.tutor-availability li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+
+.esewa-checkout { display: grid; gap: 16px; }
+.esewa-checkout .tutor-notice { margin: 0; }
+.esewa-checkout > .button { justify-self: start; }
+.checkout-device { border-top: 1px solid var(--line); padding-top: 8px; }
+.checkout-device summary { color: var(--accent); font-weight: 650; padding: 8px 0; min-height: 44px; }
+.checkout-device summary:hover { text-decoration: underline; text-underline-offset: 4px; }
+.esewa-qr { max-width: 100%; height: auto; background: white; image-rendering: pixelated; border: 1px solid var(--line); margin-top: 8px; }
+.esewa-qr-help { margin-block: 8px; font-size: .925rem; }
+
+@media (max-width: 640px) {
+  .tutor-tools, .teach-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .tutor-card { grid-template-columns: minmax(0, 1fr); gap: 8px; min-height: auto; }
+  .tutor-card-bottom { justify-content: space-between; }
+  .tutor-card-bottom small { display: inline; }
+  .tutor-booking-card { grid-template-columns: minmax(0, 1fr); }
+  .tutor-booking-card .tutor-badge { justify-self: start; }
+  .tutor-booking-card .booking-actions { justify-content: flex-start; }
+  .tutor-switch { gap: 4px; }
+  .tutor-switch .button { padding-inline: 8px; font-size: .875rem; }
+}

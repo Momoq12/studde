@@ -1,2 +1,2 @@
-dist/server/
-dist/.openai/
+/dist/.openai/
+/dist/server/

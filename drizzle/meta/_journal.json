@@ -1,0 +1,9 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {"idx": 0, "version": "6", "when": 1795610000000, "tag": "0000_tutor_bookings", "breakpoints": true},
+    {"idx": 1, "version": "6", "when": 1795613000000, "tag": "0001_tutor_applications", "breakpoints": true},
+    {"idx": 2, "version": "6", "when": 1795615000000, "tag": "0002_studde_roles", "breakpoints": true}
+  ]
+}
