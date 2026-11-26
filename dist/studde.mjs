@@ -14,6 +14,7 @@ const paths = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   tutors: '<path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v5c4 3 8 3 12 0v-5m4-2v6"/>',
   ranked: '<path d="M4 20h16M6 20v-6h4v6m0 0V9h4v11m0 0V4h4v16"/>',
+  groups: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5v1"/>',
   account: '<circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   play: '<path d="m8 5 11 7-11 7z"/>',
@@ -31,8 +32,8 @@ const sections = {
   focus: ['Pomodoro', 'timer'],
   time: ['Time log', 'clock'],
   ranked: ['Ranked', 'ranked'],
-  groups: ['Find groups', 'ranked'],
-  live: ['Live sessions', 'ranked'],
+  groups: ['Find Groups', 'groups'],
+  live: ['Live sessions', 'groups'],
   tutors: ['Tutors', 'tutors'],
   account: ['Account', 'account']
 };
@@ -40,7 +41,7 @@ const modes = {focus: 'Focus', short: 'Short break', long: 'Long break'};
 const timerLabels = {...modes, countdown: 'Countdown'};
 const logKinds = {focus: 'Pomodoro', countdown: 'Countdown', watch: 'Stopwatch', manual: 'Manual'};
 const colors = {lilac: '#7a6b8f', green: '#438262', blue: '#4b7185', coral: '#a25948'};
-const mobileLabels = {overview: 'Home', focus: 'Focus', time: 'Time'};
+const mobileLabels = {overview: 'Home', focus: 'Focus', time: 'Time', groups: 'Groups'};
 const base = {
   notes: [], classes: [], logs: [], subjects: [], tasks: [], habits: [],
   settings: {focus: 25, short: 5, long: 15, countdown: 45, autoBreaks: false, weeklyMinutes: 0},
@@ -157,8 +158,8 @@ function render() {
   if (!ready) return;
   const now = new Date();
   displayedDay = dayInput(now);
-  const active = page === 'classes' ? 'planner' : ['groups', 'live'].includes(page) ? 'ranked' : page;
-  nav.innerHTML = Object.entries(sections).filter(([name]) => !['account', 'classes', 'groups', 'live'].includes(name)).map(([name, [label, glyph]]) =>
+  const active = {classes: 'planner', live: 'groups'}[page] ?? page;
+  nav.innerHTML = Object.entries(sections).filter(([name]) => !['account', 'classes', 'live'].includes(name)).map(([name, [label, glyph]]) =>
     `<a class="nav-link" href="#${name}" aria-label="${label}" ${active === name ? 'aria-current="page"' : ''}>${icon(glyph)}<span class="nav-desktop-label">${label}</span><span class="nav-mobile-label">${mobileLabels[name] ?? label}</span></a>`).join('');
   $('#today-date').innerHTML = icon('calendar') + '<span>' + dateWith(now, {month: 'short', day: 'numeric'}) + '</span>';
   $('#today-date').setAttribute('aria-label', 'Open today’s class schedule');

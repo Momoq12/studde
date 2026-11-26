@@ -318,12 +318,14 @@ dialog::backdrop { background: #14282099; }
 .checkout-total strong { font-weight: 650; font-size: 1.4rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .checkout-back { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
 
-@media (max-width: 1000px) {
+@media (max-width: 1160px) {
   .top-actions :is(.top-date, .account-link) span { display: none; }
   #nav { gap: 0; }
+}
+@media (max-width: 1000px) {
   .study-spread, .split { column-gap: 24px; }
 }
-@media (max-width: 880px) {
+@media (max-width: 960px) {
   :root { --gutter: 24px; }
   input, select, textarea { font-size: 1rem; }
   .nav-desktop-label { display: none; }
@@ -331,7 +333,7 @@ dialog::backdrop { background: #14282099; }
   .topbar-inner { min-height: 64px; }
   #nav {
     position: fixed; inset: auto 0 0; z-index: 5; margin: 0;
-    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
     padding: 0 4px max(4px, env(safe-area-inset-bottom));
     background: var(--surface);
     border-top: 1px solid var(--line);
