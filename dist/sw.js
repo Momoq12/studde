@@ -1,4 +1,4 @@
-const cacheName = 'studyframe-v19';
+const cacheName = 'studyframe-v20';
 const appFiles = ['./', './index.html', './planner.css', './studde.mjs', './cover.mjs', './cover.css', './tutor-directory.css', './tutors.mjs', './become-tutor.js', './account.css', './account.mjs', './ranked.mjs', './ranked.css', './planner-storage.mjs', './qrcode.mjs', './fraunces.woff2', './dm-sans.woff2', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
