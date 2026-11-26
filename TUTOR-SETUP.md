@@ -51,3 +51,26 @@ The configured merchant receives payments. Arrange settlements with tutors separ
 [Khalti Web Checkout documentation](https://docs.khalti.com/khalti-epayment/)
 
 [eSewa ePay documentation](https://developer.esewa.com.np/pages/Epay)
+
+## Vercel hosting
+
+The Vercel app serves the planner and forwards account and tutor requests to
+the existing private Sites Worker. This keeps account IDs, roles, bookings,
+and tutor applications in the same database. The Vercel app uses demo and
+sandbox checkout. Notes, classes, and study history are stored separately in
+each browser origin, so data saved in the Sites address stays there.
+
+Enable Vercel Authentication for **All Deployments**. Set the following
+values in production runtime settings. Keep the key and service token out of Git.
+
+| Environment variable | Sites | Vercel |
+| --- | --- | --- |
+| `STUDDE_BRIDGE_KEY` | Same 32-byte base64url secret | Same 32-byte base64url secret |
+| `STUDDE_VERCEL_ORIGIN` | Canonical Vercel HTTPS origin | Same origin |
+| `STUDDE_SITES_ORIGIN` | | Existing private Sites HTTPS origin |
+| `STUDDE_SITES_SERVICE_TOKEN` | | The existing Site's service access token |
+
+Build the Sites Worker with `node build-tutors.mjs`. Vercel runs
+`node build-vercel.mjs` from `vercel.json`. Account sign-in is available at the
+canonical production origin. Leave the Sites deployment online for sign-in,
+bookings, and sandbox checkout returns.

@@ -29,7 +29,9 @@ const catalog = await readFile(new URL('./worker/catalog.mjs', import.meta.url),
 const applications = await readFile(new URL('./worker/tutor-applications.mjs', import.meta.url), 'utf8');
 const accounts = await readFile(new URL('./worker/accounts.mjs', import.meta.url), 'utf8');
 const esewa = await readFile(new URL('./worker/esewa.mjs', import.meta.url), 'utf8');
+const bridge = await readFile(new URL('./shared/sites-bridge.mjs', import.meta.url), 'utf8');
+const bridgeRoutes = await readFile(new URL('./worker/vercel-bridge.mjs', import.meta.url), 'utf8');
 const server = await readFile(new URL('./worker/index.mjs', import.meta.url), 'utf8');
 const output = new URL('server/', dist);
 await mkdir(output, {recursive: true});
-await writeFile(new URL('index.js', output), `const siteAssets = ${JSON.stringify(assets)};\n${catalog}\n${applications}\n${accounts}\n${esewa}\n${server}`);
+await writeFile(new URL('index.js', output), `const siteAssets = ${JSON.stringify(assets)};\n${catalog}\n${applications}\n${accounts}\n${esewa}\n${bridge.replace(/^export /gm, '')}\n${bridgeRoutes}\n${server}`);

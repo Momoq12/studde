@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "node build-vercel.mjs",
+  "outputDirectory": "vercel-public",
+  "rewrites": [
+    {"source": "/api/account", "destination": "/api/studde?studde_route=/api/account"},
+    {"source": "/api/account/:path+", "destination": "/api/studde?studde_route=/api/account/:path+"},
+    {"source": "/api/tutors", "destination": "/api/studde?studde_route=/api/tutors"},
+    {"source": "/api/tutors/:path+", "destination": "/api/studde?studde_route=/api/tutors/:path+"},
+    {"source": "/signin-with-chatgpt", "destination": "/api/studde?studde_route=/signin-with-chatgpt"},
+    {"source": "/signout-with-chatgpt", "destination": "/api/studde?studde_route=/signout-with-chatgpt"},
+    {"source": "/vercel-auth/callback", "destination": "/api/studde?studde_route=/vercel-auth/callback"},
+    {"source": "/tutor-payment/esewa/start", "destination": "/api/studde?studde_route=/tutor-payment/esewa/start"}
+  ]
+}

@@ -215,9 +215,10 @@ async function tutorApi(request, env, url) {
   return failure(404, 'This booking page does not exist.');
 }
 
-export default {
+const studdeWorker = {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/vercel-auth/')) return vercelBridge(request, env, url, studdeWorker);
     if (url.pathname === '/api/account' || url.pathname.startsWith('/api/account/')) {
       try { return await accountApi(request, env, url); } catch { return failure(503, 'Account settings couldn’t load. Try again shortly.'); }
     }
@@ -244,3 +245,5 @@ export default {
     });
   }
 };
+
+export default studdeWorker;
