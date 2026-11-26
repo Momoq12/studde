@@ -322,6 +322,38 @@ function remaining(timer = state.timer, at = Date.now()) {
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let glassOutline;
+let sandLevels;
+let hourglassFrame = 0;
+
+function makeSandLevels() {
+  const widths = [];
+  for (let sample = 0; sample <= 288; sample++) {
+    const t = sample / 288;
+    const s = 1 - t;
+    const y = 32 * s ** 3 + 336 * s ** 2 * t + 435 * s * t ** 2 + 176 * t ** 3;
+    const radius = 76 * (s ** 3 + 3 * s ** 2 * t) + 4 * (3 * s * t ** 2 + t ** 3);
+    widths[Math.round(y) - 32] = radius;
+  }
+  const upper = [0];
+  const lower = [0];
+  // Use circular cross-sections, integrating from the neck and from the floor.
+  for (let height = 1; height <= 144; height++) {
+    upper.push(upper[height - 1] + widths[144 - height] ** 2);
+    let pile = 0;
+    for (let depth = 0; depth < height; depth++) {
+      const radius = Math.min(widths[depth], (height - depth) / .42);
+      pile += radius ** 2;
+    }
+    lower.push(pile);
+  }
+  return {upper, lower, capacity: Math.min(upper[134], lower[144])};
+}
+
+function sandHeight(levels, volume) {
+  const high = levels.findIndex(level => level >= volume);
+  if (high <= 0) return 0;
+  return high - 1 + (volume - levels[high - 1]) / (levels[high] - levels[high - 1]);
+}
 
 function paintHourglass(canvas, progress, flowTime) {
   const frame = Math.round(progress * 10000) + '/' + (flowTime ?? 'still');
@@ -332,24 +364,32 @@ function paintHourglass(canvas, progress, flowTime) {
     'M116 32 H268 C268 112 196 145 196 176 C196 207 268 240 268 320 H116 ' +
     'C116 240 188 207 188 176 C188 145 116 112 116 32 Z'
   );
+  sandLevels ??= makeSandLevels();
   canvas.dataset.frame = frame;
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.fillStyle = '#fcfcfa';
   context.fill(glassOutline);
 
-  // The sand surfaces follow the tapered chambers while the fill stays inside the glass.
-  const upperSurface = 176 - 134 * Math.sqrt(1 - progress);
-  const lowerSurface = 320 - 140 * (1 - Math.sqrt(1 - progress));
-  const mound = 14 * Math.sin(Math.PI * progress);
+  const upperSurface = 176 - sandHeight(sandLevels.upper, (1 - progress) * sandLevels.capacity);
+  const peak = 320 - sandHeight(sandLevels.lower, progress * sandLevels.capacity);
   context.save();
   context.clip(glassOutline);
   context.fillStyle = '#a2b397';
-  if (progress < 1) context.fillRect(116, upperSurface, 152, 176 - upperSurface);
+  if (progress < 1) {
+    const funnel = Math.min(6, (176 - upperSurface) * .25);
+    context.beginPath();
+    context.moveTo(116, upperSurface);
+    context.quadraticCurveTo(165, upperSurface, 192, upperSurface + funnel);
+    context.quadraticCurveTo(219, upperSurface, 268, upperSurface);
+    context.lineTo(268, 176);
+    context.lineTo(116, 176);
+    context.fill();
+  }
   if (progress > 0) {
     context.beginPath();
-    context.moveTo(116, lowerSurface);
-    context.quadraticCurveTo(162, lowerSurface, 192, lowerSurface - mound);
-    context.quadraticCurveTo(222, lowerSurface, 268, lowerSurface);
+    context.moveTo(116, peak + 32);
+    context.quadraticCurveTo(174, peak + 8, 192, peak);
+    context.quadraticCurveTo(210, peak + 8, 268, peak + 32);
     context.lineTo(268, 320);
     context.lineTo(116, 320);
     context.closePath();
@@ -357,13 +397,15 @@ function paintHourglass(canvas, progress, flowTime) {
   }
 
   if (flowTime !== null) {
-    const end = lowerSurface - mound;
-    const offset = reducedMotion.matches ? 0 : (flowTime * 25) % 9;
     context.fillStyle = '#52745e';
     context.beginPath();
-    for (let y = 179 + offset; y < end; y += 9) {
-      context.moveTo(193.25, y);
-      context.arc(192, y, 1.25, 0, 2 * Math.PI);
+    for (let grain = 0; grain < 12; grain++) {
+      const age = (grain * .055 + (reducedMotion.matches ? 0 : flowTime)) % .66;
+      const y = 176 + 26 * age + 310 * age ** 2;
+      if (y >= peak) continue;
+      const x = 192 + Math.sin(grain * 2.4) * Math.min(3, age * 7);
+      context.moveTo(x + 1.15, y);
+      context.arc(x, y, 1.15, 0, 2 * Math.PI);
     }
     context.fill();
   }
@@ -389,6 +431,24 @@ function paintHourglass(canvas, progress, flowTime) {
   }
 }
 
+function animateHourglass(canvas) {
+  if (hourglassFrame || reducedMotion.matches || document.hidden) return;
+  let lastFrame = 0;
+  function frame(at) {
+    hourglassFrame = 0;
+    const timer = state.timer;
+    const left = remaining(timer);
+    if (!canvas.isConnected || !timer.ends || !left || document.hidden || reducedMotion.matches) return;
+    if (at - lastFrame >= 32) {
+      lastFrame = at;
+      const elapsed = timer.duration - left;
+      paintHourglass(canvas, elapsed / timer.duration, elapsed);
+    }
+    hourglassFrame = requestAnimationFrame(frame);
+  }
+  hourglassFrame = requestAnimationFrame(frame);
+}
+
 function updateClocks() {
   const timer = state.timer;
   const left = remaining();
@@ -398,7 +458,9 @@ function updateClocks() {
     const time = $('[data-pomodoro]', glass);
     const next = clockString(Math.ceil(left));
     if (time.textContent !== next) time.textContent = next;
-    paintHourglass($('.hourglass-art', glass), elapsed / timer.duration, running ? elapsed : null);
+    const canvas = $('.hourglass-art', glass);
+    paintHourglass(canvas, elapsed / timer.duration, running ? elapsed : null);
+    if (running) animateHourglass(canvas);
   }
   const watchElement = $('[data-watch]');
   if (watchElement) watchElement.textContent = clockString(state.watch.started ? Math.floor(Math.max(0, Date.now() - state.watch.started) / 1000) : 0, true);

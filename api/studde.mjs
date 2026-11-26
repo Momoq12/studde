@@ -2,7 +2,9 @@ import {bridgeDigest, bridgeNonce, bridgeOpen, bridgeRedirect, bridgeRoute, brid
 
 const stateCookie = '__Host-studde-state';
 const sessionCookie = '__Host-studde-session';
+const loginCookie = '__Host-studde-email';
 const sessionSeconds = 2 * 60 * 60;
+const loginSeconds = 5 * 60;
 const maxBodyBytes = 32 * 1024;
 const privateHeaders = {'cache-control': 'private, no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff'};
 
@@ -12,6 +14,64 @@ const cookie = (name, value, seconds) => name + '=' + value + '; Path=/; Max-Age
 function cookieValue(request, name) {
   const entry = request.headers.get('cookie')?.split(';').find(value => value.trimStart().startsWith(name + '='));
   return entry?.trim().slice(name.length + 1) ?? '';
+}
+
+const emailKey = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
+const validEmail = email => email.length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/u.test(email);
+
+function loginJson(data, ...cookies) {
+  const headers = new Headers(privateHeaders);
+  for (const value of cookies) headers.append('set-cookie', value);
+  return Response.json(data, {headers});
+}
+
+async function emailLogin(request, env, send, secret) {
+  const project = env.AUTHSTUDD_DESCOPE_PROJECT_ID || env.DESCOPE_PROJECT_ID || env.NEXT_PUBLIC_DESCOPE_PROJECT_ID;
+  const endpoint = (env.NEXT_PUBLIC_AUTHSTUDD_DESCOPE_BASE_URL || 'https://api.descope.com').replace(/\/$/, '');
+  if (request.method === 'GET') return loginJson({available: Boolean(project)});
+  if (request.method !== 'POST') return failure(405, 'Choose a sign-in action.');
+  if (!project) return failure(503, 'Email sign-in is temporarily unavailable.');
+  if (!/^https:\/\/(?:[a-z0-9-]+\.)+descope\.com$/.test(endpoint)) return failure(503, 'Email sign-in is temporarily unavailable.');
+  if (request.headers.get('origin') !== env.STUDDE_VERCEL_ORIGIN || request.headers.get('content-type')?.split(';')[0] !== 'application/json') {
+    return failure(403, 'Open Studde to sign in.');
+  }
+  const text = await readBody(request);
+  if (text === null) return failure(413, 'This request is too large.');
+  let input;
+  try { input = JSON.parse(text); } catch { return failure(400, 'Enter an email address.'); }
+  const loginId = emailKey(input?.email);
+  if (!validEmail(loginId)) return failure(400, 'Enter a valid email address.');
+  const pending = await bridgeOpen(secret, 'studde-email-challenge', cookieValue(request, loginCookie));
+  const call = (path, body) => send(endpoint + '/v1/auth/otp/' + path + '/email', {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+    headers: {authorization: 'Bearer ' + project, 'content-type': 'application/json'},
+    body: JSON.stringify(body)
+  });
+
+  if (input.action === 'send') {
+    if (pending?.email === loginId && Date.now() - pending.sentAt < 60_000) {
+      return failure(429, 'Wait a minute before requesting another code.');
+    }
+    const response = await call('signup-in', {loginId});
+    if (response.status === 429) return failure(429, 'Too many code requests. Try again later.');
+    if (!response.ok) return failure(502, 'Studde couldn’t send the code. Try again shortly.');
+    const proof = await bridgeSeal(secret, 'studde-email-challenge', {email: loginId, sentAt: Date.now()}, loginSeconds);
+    return loginJson({sent: true}, cookie(loginCookie, proof, loginSeconds));
+  }
+
+  if (input.action !== 'verify' || typeof input.code !== 'string' || !/^\d{6}$/.test(input.code)) return failure(400, 'Enter the six-digit code from your email.');
+  if (pending?.email !== loginId) return failure(400, 'Request a fresh code for this email address.');
+  const response = await call('verify', {loginId, code: input.code});
+  if (response.status === 429) return failure(429, 'Too many attempts. Try again later.');
+  if (!response.ok) return failure(response.status >= 500 ? 502 : 401, 'The code could not be verified. Check it or request a new one.');
+  const data = await response.json();
+  const user = data.user;
+  if (!data.sessionJwt || user?.test === true || user?.verifiedEmail !== true || emailKey(user.email) !== loginId ||
+      typeof user.userId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(user.userId)) {
+    return failure(401, 'The email address could not be verified.');
+  }
+  const session = await bridgeSeal(secret, 'studde-session', {id: 'email:' + user.userId, email: loginId, identity: 'email'}, sessionSeconds);
+  return loginJson({signedIn: true}, cookie(sessionCookie, session, sessionSeconds), cookie(loginCookie, '', 0));
 }
 
 async function readBody(request) {
@@ -48,6 +108,7 @@ export function createStuddeHandler(env, send = fetch) {
         if (path === '/signin-with-chatgpt' && request.method === 'GET') return bridgeRedirect(vercel + path);
         return failure(401, 'Sign in from the main Studde address.');
       }
+      if (path === '/api/login') return await emailLogin(request, env, send, secret);
 
       if (request.method === 'GET' && path === '/signin-with-chatgpt') {
         const state = bridgeNonce();
@@ -80,7 +141,7 @@ export function createStuddeHandler(env, send = fetch) {
       }
 
       const token = await bridgeSeal(secret, 'studde-api', {
-        id: user.id, email: user.email, method: request.method, path: path + url.search,
+        id: user.id, email: user.email, identity: user.identity, method: request.method, path: path + url.search,
         digest: body === undefined ? undefined : await bridgeDigest(body)
       }, 30);
       const upstream = await send(sites + '/vercel-auth/api', {

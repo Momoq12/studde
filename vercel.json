@@ -4,6 +4,7 @@
   "buildCommand": "node build-vercel.mjs",
   "outputDirectory": "vercel-public",
   "rewrites": [
+    {"source": "/api/login", "destination": "/api/studde?studde_route=/api/login"},
     {"source": "/api/account", "destination": "/api/studde?studde_route=/api/account"},
     {"source": "/api/account/:path+", "destination": "/api/studde?studde_route=/api/account/:path+"},
     {"source": "/api/ranked", "destination": "/api/studde?studde_route=/api/ranked"},

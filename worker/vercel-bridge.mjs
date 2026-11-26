@@ -11,6 +11,7 @@ async function vercelBridge(request, env, url, worker) {
     if (!id || !email) {
       return bridgeRedirect('/signin-with-chatgpt?return_to=' + encodeURIComponent(url.pathname + url.search));
     }
+    await rememberLegacyIdentity(env.DB, email, id);
     const ticket = await bridgeSeal(secret, 'studde-ticket', {id, email, state: challenge.state}, 60);
     return bridgeRedirect(vercel + '/vercel-auth/callback?ticket=' + encodeURIComponent(ticket));
   }
@@ -21,7 +22,15 @@ async function vercelBridge(request, env, url, worker) {
   const target = new URL(call.path, origin);
   if (target.origin !== origin || !bridgeRoute(target.pathname, call.method)) return failure(404, 'Page not found.');
 
-  const headers = new Headers({'oai-authenticated-user-id': call.id, 'oai-authenticated-user-email': call.email});
+  const email = emailKey(call.email);
+  let id = call.id;
+  if (call.identity === 'email') {
+    const legacy = await env.DB.prepare('SELECT user_id FROM studde_email_identity WHERE email = ?').bind(email).first();
+    id = legacy?.user_id ?? id;
+  } else if (target.pathname === '/api/account' && call.method === 'GET') {
+    await rememberLegacyIdentity(env.DB, email, id);
+  }
+  const headers = new Headers({'oai-authenticated-user-id': id, 'oai-authenticated-user-email': email});
   let body;
   if (call.method === 'POST') {
     body = await request.text();
@@ -33,4 +42,10 @@ async function vercelBridge(request, env, url, worker) {
   if (demoEnv.ESEWA_MODE === 'live') delete demoEnv.ESEWA_MODE;
   if (demoEnv.KHALTI_MODE === 'live') delete demoEnv.KHALTI_MODE;
   return worker.fetch(new Request(target, {method: call.method, headers, body}), demoEnv);
+}
+
+async function rememberLegacyIdentity(db, email, id) {
+  if (!db?.prepare) return;
+  await db.prepare('INSERT INTO studde_email_identity (email, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING')
+    .bind(email, id).run();
 }

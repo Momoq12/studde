@@ -36,6 +36,50 @@ export function renderAccount(main) {
   view.innerHTML = '<div class="page-heading"><div><h1>Account</h1><p class="subtitle">Your sign-in email and Studde role.</p></div></div>' +
     '<div class="account-content"><p class="card muted" role="status">Loading your account…</p></div>';
   const content = view.querySelector('.account-content');
+  let email = '';
+
+  function showEmailForm(step = 'send') {
+    const verify = step === 'verify';
+    content.innerHTML = '<section class="card account-panel"><h2>' + (verify ? 'Check your inbox' : 'Sign in to Studde') + '</h2><p class="muted">' +
+      (verify ? 'Enter the six-digit code sent to ' + escape(email) + '.' : 'We’ll email you a one-time sign-in code.') + '</p>' +
+      '<form class="form-grid" data-email-step="' + step + '">' +
+      (verify ? '<label>Sign-in code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>' :
+        '<label>Email address<input name="email" type="email" maxlength="254" autocomplete="email" required value="' + escape(email) + '"></label>') +
+      '<div class="account-actions"><button class="button primary" type="submit">' + (verify ? 'Sign in' : 'Send code') + '</button>' +
+      (verify ? '<button type="button" class="button quiet" data-email-resend>Resend code</button><button type="button" class="button quiet" data-email-change>Change email</button>' : '') +
+      '</div><p class="form-error" data-email-status role="status" hidden></p></form></section>';
+  }
+
+  async function sendEmailStep(form, action) {
+    const status = form.querySelector('[data-email-status]');
+    if (form.getAttribute('aria-busy') === 'true') return;
+    form.setAttribute('aria-busy', 'true');
+    status.hidden = true;
+    const fields = new FormData(form);
+    email = fields.get('email') ?? email;
+    try {
+      const result = await fetch('/api/login', {
+        method: 'POST', headers: {'content-type': 'application/json'}, signal,
+        body: JSON.stringify({action, email, code: fields.get('code')})
+      });
+      const data = await result.json();
+      if (signal.aborted) return;
+      if (!result.ok) throw new Error(data.error || 'Sign-in couldn’t continue. Try again.');
+      if (action === 'verify') {
+        window.location.reload();
+        return;
+      }
+      showEmailForm('verify');
+      content.querySelector('[name="code"]').focus();
+    } catch (error) {
+      if (!signal.aborted) {
+        status.textContent = error.message;
+        status.hidden = false;
+      }
+    } finally {
+      form.removeAttribute('aria-busy');
+    }
+  }
 
   async function loadAssignments() {
     const list = content.querySelector('[data-role-list]');
@@ -54,7 +98,7 @@ export function renderAccount(main) {
       '<p class="muted">' + escape(roleDetails[role]) + '</p><div class="account-actions"><a class="button subdued" href="#tutors?view=teach">' +
       roleAction + '</a>' + signOut + '</div></section>' +
       (role === 'admin' ? '<section class="card account-panel"><h2>Manage roles</h2>' +
-        '<p class="muted">Assign Student, Manager, or Tutor to an email. Roles apply once the person has access to this private site.</p>' +
+        '<p class="muted">Assign Student, Manager, or Tutor to an email. The role takes effect when that email signs in.</p>' +
         '<form class="form-grid" data-role-form><div class="account-role-fields"><label>Email<input name="email" type="email" maxlength="254" autocomplete="off" placeholder="name@example.com" required></label>' +
         '<label>Role<select name="role"><option value="student">Student</option><option value="manager">Manager</option><option value="tutor">Tutor</option></select></label></div>' +
         '<div><button class="button primary" type="submit">Save role</button></div><p class="account-role-status" role="status" hidden></p></form>' +
@@ -67,7 +111,15 @@ export function renderAccount(main) {
       const result = await fetchAccount('', undefined, signal);
       if (signal.aborted) return;
       if (result.signedOut) {
-        content.innerHTML = '<section class="card account-panel"><h2>Sign in to Studde</h2><p class="muted">Use the email authorized for this private site.</p><div>' + online + '</div></section>';
+        const mode = await fetch('/api/login', {signal, cache: 'no-store'});
+        if (signal.aborted) return;
+        if (mode.status === 404) {
+          content.innerHTML = '<section class="card account-panel"><h2>Sign in to Studde</h2><div>' + online + '</div></section>';
+        } else if (mode.ok && (await mode.json()).available) {
+          showEmailForm();
+        } else {
+          content.innerHTML = '<section class="card account-panel"><h2>Sign in to Studde</h2><p class="muted">Email codes are temporarily unavailable.</p><div>' + online + '</div></section>';
+        }
         return;
       }
       showAccount(result);
@@ -78,6 +130,11 @@ export function renderAccount(main) {
 
   content.addEventListener('submit', async event => {
     const form = event.target;
+    if (form.matches('[data-email-step]')) {
+      event.preventDefault();
+      await sendEmailStep(form, form.dataset.emailStep);
+      return;
+    }
     if (!form.matches('[data-role-form]')) return;
     event.preventDefault();
     const submit = form.querySelector('[type="submit"]');
@@ -103,6 +160,14 @@ export function renderAccount(main) {
       }
     } finally {
       submit.disabled = false;
+    }
+  }, {signal});
+  content.addEventListener('click', event => {
+    if (event.target.closest('[data-email-change]')) {
+      showEmailForm();
+      content.querySelector('[name="email"]').focus();
+    } else if (event.target.closest('[data-email-resend]')) {
+      void sendEmailStep(event.target.closest('form'), 'send');
     }
   }, {signal});
 
