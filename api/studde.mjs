@@ -3,7 +3,7 @@ import {bridgeDigest, bridgeNonce, bridgeOpen, bridgeRedirect, bridgeRoute, brid
 const stateCookie = '__Host-studde-state';
 const sessionCookie = '__Host-studde-session';
 const loginCookie = '__Host-studde-email';
-const sessionSeconds = 2 * 60 * 60;
+const sessionSeconds = 30 * 24 * 60 * 60;
 const loginSeconds = 5 * 60;
 const maxBodyBytes = 32 * 1024;
 const privateHeaders = {'cache-control': 'private, no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff'};

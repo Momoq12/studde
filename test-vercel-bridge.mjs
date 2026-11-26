@@ -75,6 +75,7 @@ const signIn = await handle(new Request(callback, {headers: {cookie: state}}));
 assert.equal(signIn.status, 303);
 const sessionCookies = signIn.headers.getSetCookie();
 assert.equal(sessionCookies.length, 2);
+assert.match(sessionCookies[0], /; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax$/);
 const session = sessionCookies[0].split(';')[0];
 const account = await go('/api/studde?studde_route=/api/account', {headers: {cookie: session}});
 assert.equal(account.status, 200);
@@ -110,14 +111,27 @@ const sent = await auth('send', email.toUpperCase());
 assert.equal(sent.status, 200);
 assert.deepEqual(await sent.json(), {sent: true});
 const proof = sent.headers.getSetCookie()[0].split(';')[0];
+assert.match(sent.headers.getSetCookie()[0], /; Max-Age=300;/);
 assert.equal((await auth('send', email, null, proof)).status, 429);
 assert.equal((await auth('verify', 'someone@example.test', '352413', proof)).status, 400);
 assert.equal((await auth('verify', email, '123456', proof)).status, 401);
 const verified = await auth('verify', email, '352413', proof);
 assert.equal(verified.status, 200);
+assert.match(verified.headers.getSetCookie()[0], /; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax$/);
 const newSession = verified.headers.getSetCookie()[0].split(';')[0];
 const signedIn = await go('/api/account', {headers: {cookie: newSession}});
 assert.deepEqual(await signedIn.json(), legacyAccount);
 assert.equal((await auth('verify', email, '352413', proof)).status, 401);
 
-console.log('PASS Email OTP, legacy identity retention, Vercel bridge, request authorization, and sign-out');
+const realNow = Date.now;
+const issuedAt = realNow();
+try {
+  Date.now = () => issuedAt + 24 * 60 * 60 * 1000;
+  assert.equal((await go('/api/account', {headers: {cookie: newSession}})).status, 200);
+  Date.now = () => issuedAt + 30 * 24 * 60 * 60 * 1000;
+  assert.equal((await go('/api/account', {headers: {cookie: newSession}})).status, 401);
+} finally {
+  Date.now = realNow;
+}
+
+console.log('PASS Email OTP, persistent sign-in, session expiry, request authorization, and sign-out');
