@@ -37,6 +37,7 @@
 .tutor-profile p { margin-top: 4px; }
 .tutor-card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .tutor-card-bottom small { color: var(--muted); white-space: nowrap; display: block; }
+.tutor-card-bottom .tutor-time-status { white-space: normal; text-align: end; }
 .tutor-card-bottom strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tutor-card-bottom .button { white-space: nowrap; }
 .tutor-booking-list { display: grid; }

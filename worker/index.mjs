@@ -71,9 +71,9 @@ function tutorSlots(tutor, mode, now = Date.now()) {
   return slots.filter(slot => slot.startsAt >= now + (mode === 'demo' ? 0 : leadTime));
 }
 
-function projectTutor(tutor) {
+function projectTutor(tutor, mode, now) {
   const {id, name, subject, amount, minutes, bio, tone} = tutor;
-  return {id, name, subject, amount, minutes, bio, tone};
+  return {id, name, subject, amount, minutes, bio, tone, hasTimes: tutorSlots(tutor, mode, now).length > 0};
 }
 
 function projectBooking(booking, teaching = false) {
@@ -195,7 +195,8 @@ async function tutorApi(request, env, url) {
   }
   if (method === 'GET' && path === '/api/tutors') {
     const {tutors, mode, checkout, methods} = await tutorCatalog(env);
-    return json({tutors: tutors.map(projectTutor), mode, checkout, methods});
+    const now = Date.now();
+    return json({tutors: tutors.map(tutor => projectTutor(tutor, mode, now)), mode, checkout, methods});
   }
   if (method === 'GET' && path === '/api/tutors/slots') {
     const {tutors, mode, checkout, methods} = await tutorCatalog(env);

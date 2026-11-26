@@ -40,12 +40,12 @@ function reviewQueue(items) {
 function panel({profile, slots, reviewer, reviews, canTeach}) {
   const status = {
     submitted: 'Application under review.',
-    approved: canTeach ? 'Your tutor profile is approved.' : 'Ask the Studde admin to enable Tutor access for your approved profile.',
+    approved: canTeach ? 'Your profile is listed in Browse tutors. Add upcoming times so students can see when you teach.' : 'Ask the Studde admin to enable Tutor access for your approved profile.',
     declined: 'Your last application was declined. You can update it and apply again.'
   }[profile?.status];
   return '<div class="teach-layout"><section class="card tutor-profile-panel"><h2>Tutor profile</h2>' +
     (status ? '<p class="tutor-notice" role="status">' + status + '</p>' :
-      '<p class="muted">Set your subject, session length, and rate. Your display name and teaching profile appear in the directory after approval and once you add availability.</p>') +
+      '<p class="muted">Set your subject, session length, and rate. Your display name and teaching profile appear in Browse tutors after approval.</p>') +
     (profile?.status === 'approved' ? '<h3>' + text(profile.name) + '</h3><p>' + text(profile.subject) + ' · ' + amount(profile.amount) +
       ' / ' + profile.minutes + ' min</p><p class="muted">' + text(profile.bio) + '</p>' : applicationForm(profile)) +
     '</section>' + (canTeach ? availability(profile, slots) : '') +
@@ -103,7 +103,7 @@ export function mountTutorApplication(root, api, notify) {
     action.disabled = true;
     try {
       paint(await api('/application/' + (removal ? 'remove-slot' : 'review'), body));
-      if (!signal.aborted) notify(removal ? 'Time removed.' : (body.status === 'approved' ? 'Application approved.' : 'Application declined.'));
+      if (!signal.aborted) notify(removal ? 'Time removed.' : (body.status === 'approved' ? 'Application approved. The profile is listed in Browse tutors.' : 'Application declined.'));
     } catch (error) {
       if (!signal.aborted) notify(error.message, true);
       action.disabled = false;

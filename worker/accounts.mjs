@@ -29,7 +29,12 @@ async function accountApi(request, env, url) {
   if (url.pathname !== '/api/account/roles') return failure(404, 'This account page does not exist.');
   if (role !== 'admin') return failure(403, 'Only the Studde admin can manage account roles.');
   if (request.method === 'GET') {
-    const rows = await env.DB.prepare('SELECT email, role FROM studde_roles WHERE email != ? ORDER BY email').bind(configuredAdmin(env)).all();
+    const rows = await env.DB.prepare(
+      "SELECT email, role FROM studde_roles WHERE email != ? UNION ALL " +
+      "SELECT DISTINCT a.account_email AS email, 'tutor' AS role FROM tutor_applications a " +
+      "WHERE a.status = 'approved' AND a.account_email NOT IN (?, ?) AND NOT EXISTS (" +
+      "SELECT 1 FROM studde_roles r WHERE r.email = a.account_email) ORDER BY email"
+    ).bind(configuredAdmin(env), configuredAdmin(env), emailKey(env.TUTOR_REVIEWER_EMAIL)).all();
     return json({assignments: rows.results});
   }
   if (request.method !== 'POST') return failure(405, 'Choose an account action.');

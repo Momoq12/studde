@@ -25,11 +25,14 @@ async function api(path = '', data) {
 
 function tutorCard(tutor, canBook) {
   const object = 'data-id="' + esc(tutor.id) + '"';
+  const action = tutor.hasTimes === false ? '<small class="tutor-time-status">No upcoming times</small>' :
+    canBook ? button('book', 'View times', object + ' aria-label="View times for ' + esc(tutor.name) + '"') :
+      '<small class="tutor-time-status">Booking unavailable</small>';
   return '<article class="tutor-card">' +
     '<div class="tutor-profile"><h3>' + esc(tutor.name) + '</h3><p>' + esc(tutor.subject) + '</p></div>' +
     '<p class="tutor-bio">' + esc(tutor.bio) + '</p>' +
     '<div class="tutor-card-bottom"><span><strong>' + price(tutor.amount) + '</strong><small> / ' + tutor.minutes + ' min</small></span>' +
-    button('book', 'View times', object + ' aria-label="View times for ' + esc(tutor.name) + '"' + (canBook ? '' : ' disabled')) + '</div></article>';
+    action + '</div></article>';
 }
 
 function bookingCard(booking, teaching = false) {
@@ -125,7 +128,7 @@ export function renderTutors(root) {
       if (directory.mode !== 'live') notice(directory.mode === 'sandbox' ?
         'Sample tutors and test payments. No real sessions or charges.' :
         'Demo directory. Sample tutors and rates let you try booking without a charge.');
-      else if (!directory.checkout) notice('Checkout is temporarily unavailable.', true);
+      else if (!directory.checkout && directory.tutors.some(tutor => tutor.hasTimes !== false)) notice('Checkout is temporarily unavailable.', true);
       else notice('');
       content.innerHTML = directoryMarkup();
       const subject = view.querySelector('[data-tutor-subject]');

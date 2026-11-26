@@ -96,8 +96,14 @@ async function applicationApi(env, request, path, user, data) {
       .bind(data.status, now, data.id);
     let result;
     if (data.status === 'approved') {
-      const promote = env.DB.prepare("UPDATE studde_roles SET role = 'tutor', updated_at = ? WHERE role = 'student' AND email = (" +
-        "SELECT account_email FROM tutor_applications WHERE id = ? AND status = 'submitted')").bind(now, data.id);
+      const promote = env.DB.prepare(
+        "INSERT INTO studde_roles (email, role, updated_at) " +
+        "SELECT account_email, 'tutor', ? FROM tutor_applications WHERE id = ? AND status = 'submitted' " +
+        "AND account_email != ? AND (account_email != ? OR EXISTS (" +
+        "SELECT 1 FROM studde_roles r WHERE r.email = tutor_applications.account_email)) " +
+        "ON CONFLICT(email) DO UPDATE SET role = excluded.role, updated_at = excluded.updated_at " +
+        "WHERE studde_roles.role = 'student'"
+      ).bind(now, data.id, configuredAdmin(env), emailKey(env.TUTOR_REVIEWER_EMAIL));
       [, result] = await env.DB.batch([promote, decision]);
     } else {
       result = await decision.run();
@@ -111,9 +117,10 @@ async function applicationApi(env, request, path, user, data) {
 async function approvedTutors(env, now) {
   const rows = await env.DB.prepare(
     "SELECT a.id, a.account_email, a.name, a.subject, a.bio, a.amount, a.minutes, v.id AS slot_id, v.starts_at, v.meeting_url " +
-    "FROM tutor_applications a JOIN tutor_availability v ON a.id = v.tutor_id " +
-    "WHERE a.status = 'approved' AND v.starts_at >= ? AND NOT EXISTS (" +
-    "SELECT 1 FROM studde_roles r WHERE r.email = a.account_email AND r.role = 'student') ORDER BY v.starts_at LIMIT 500"
+    "FROM tutor_applications a LEFT JOIN tutor_availability v ON a.id = v.tutor_id AND v.starts_at >= ? " +
+    "WHERE a.status = 'approved' AND NOT EXISTS (" +
+    "SELECT 1 FROM studde_roles r WHERE r.email = a.account_email AND r.role = 'student') " +
+    "ORDER BY a.name COLLATE NOCASE, a.id, v.starts_at"
   ).bind(now + leadTime).all();
   const tutors = new Map();
   for (const row of rows.results) {
@@ -121,7 +128,7 @@ async function approvedTutors(env, now) {
       id: row.id, accountEmail: row.account_email, name: row.name, subject: row.subject,
       bio: row.bio, amount: row.amount, minutes: row.minutes, slots: []
     });
-    tutors.get(row.id).slots.push({
+    if (row.slot_id) tutors.get(row.id).slots.push({
       availabilityId: row.slot_id, startsAt: row.starts_at, meetingLabel: 'Online tutoring session', meetingUrl: row.meeting_url
     });
   }
