@@ -271,7 +271,7 @@ dialog::backdrop { background: #14282099; }
   .topbar-inner { min-height: 64px; }
   #nav {
     position: fixed; inset: auto 0 0; z-index: 5; margin: 0;
-    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
     padding: 0 4px max(4px, env(safe-area-inset-bottom));
     background: var(--surface);
     border-top: 1px solid var(--line);

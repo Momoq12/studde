@@ -6,11 +6,13 @@ const files = {
   'planner.css': 'text/css; charset=utf-8',
   'tutor-directory.css': 'text/css; charset=utf-8',
   'account.css': 'text/css; charset=utf-8',
+  'ranked.css': 'text/css; charset=utf-8',
   'sw.js': 'text/javascript; charset=utf-8',
   'studde.mjs': 'text/javascript; charset=utf-8',
   'tutors.mjs': 'text/javascript; charset=utf-8',
   'become-tutor.js': 'text/javascript; charset=utf-8',
   'account.mjs': 'text/javascript; charset=utf-8',
+  'ranked.mjs': 'text/javascript; charset=utf-8',
   'planner-storage.mjs': 'text/javascript; charset=utf-8',
   'qrcode.mjs': 'text/javascript; charset=utf-8',
   'fraunces.woff2': 'font/woff2',
@@ -28,10 +30,11 @@ const assets = Object.fromEntries(await Promise.all(Object.entries(files).map(as
 const catalog = await readFile(new URL('./worker/catalog.mjs', import.meta.url), 'utf8');
 const applications = await readFile(new URL('./worker/tutor-applications.mjs', import.meta.url), 'utf8');
 const accounts = await readFile(new URL('./worker/accounts.mjs', import.meta.url), 'utf8');
+const ranked = await readFile(new URL('./worker/ranked.mjs', import.meta.url), 'utf8');
 const esewa = await readFile(new URL('./worker/esewa.mjs', import.meta.url), 'utf8');
 const bridge = await readFile(new URL('./shared/sites-bridge.mjs', import.meta.url), 'utf8');
 const bridgeRoutes = await readFile(new URL('./worker/vercel-bridge.mjs', import.meta.url), 'utf8');
 const server = await readFile(new URL('./worker/index.mjs', import.meta.url), 'utf8');
 const output = new URL('server/', dist);
 await mkdir(output, {recursive: true});
-await writeFile(new URL('index.js', output), `const siteAssets = ${JSON.stringify(assets)};\n${catalog}\n${applications}\n${accounts}\n${esewa}\n${bridge.replace(/^export /gm, '')}\n${bridgeRoutes}\n${server}`);
+await writeFile(new URL('index.js', output), `const siteAssets = ${JSON.stringify(assets)};\n${catalog}\n${applications}\n${accounts}\n${ranked}\n${esewa}\n${bridge.replace(/^export /gm, '')}\n${bridgeRoutes}\n${server}`);

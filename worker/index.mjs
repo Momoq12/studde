@@ -222,6 +222,9 @@ const studdeWorker = {
     if (url.pathname === '/api/account' || url.pathname.startsWith('/api/account/')) {
       try { return await accountApi(request, env, url); } catch { return failure(503, 'Account settings couldn’t load. Try again shortly.'); }
     }
+    if (url.pathname === '/api/ranked') {
+      try { return await rankedApi(request, env, url); } catch { return failure(503, 'Ranked lobby couldn’t load. Try again shortly.'); }
+    }
     if (url.pathname.startsWith('/api/tutors')) {
       try {
         return await tutorApi(request, env, url);

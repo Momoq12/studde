@@ -6,6 +6,7 @@
   "rewrites": [
     {"source": "/api/account", "destination": "/api/studde?studde_route=/api/account"},
     {"source": "/api/account/:path+", "destination": "/api/studde?studde_route=/api/account/:path+"},
+    {"source": "/api/ranked", "destination": "/api/studde?studde_route=/api/ranked"},
     {"source": "/api/tutors", "destination": "/api/studde?studde_route=/api/tutors"},
     {"source": "/api/tutors/:path+", "destination": "/api/studde?studde_route=/api/tutors/:path+"},
     {"source": "/signin-with-chatgpt", "destination": "/api/studde?studde_route=/signin-with-chatgpt"},

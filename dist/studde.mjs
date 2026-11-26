@@ -1,5 +1,6 @@
 import {renderTutors} from './tutors.mjs';
 import {renderAccount} from './account.mjs';
+import {renderRanked} from './ranked.mjs';
 import {openPlannerStorage, plannerSessionKey} from './planner-storage.mjs';
 
 const paths = {
@@ -9,6 +10,7 @@ const paths = {
   timer: '<circle cx="12" cy="14" r="7"/><path d="M12 10v4l2 1m-5-13h6m-3 0v3m5.5 3 2-2"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   tutors: '<path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v5c4 3 8 3 12 0v-5m4-2v6"/>',
+  ranked: '<path d="M4 20h16M6 20v-6h4v6m0 0V9h4v11m0 0V4h4v16"/>',
   account: '<circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   play: '<path d="m8 5 11 7-11 7z"/>',
@@ -24,6 +26,7 @@ const sections = {
   notes: ['Notes', 'notes'],
   focus: ['Pomodoro', 'timer'],
   time: ['Time log', 'clock'],
+  ranked: ['Ranked', 'ranked'],
   tutors: ['Tutors', 'tutors'],
   account: ['Account', 'account']
 };
@@ -158,7 +161,7 @@ function render() {
   else accountLink.removeAttribute('aria-current');
   document.title = page === 'overview' ? 'Studde' : sections[page][0] + ' • Studde';
   const views = {overview, classes, notes, focus, time};
-  const dynamicViews = {tutors: ['data-tutor-view', renderTutors], account: ['data-account-view', renderAccount]};
+  const dynamicViews = {tutors: ['data-tutor-view', renderTutors], account: ['data-account-view', renderAccount], ranked: ['data-ranked-view', renderRanked]};
   const dynamic = dynamicViews[page];
   if (!dynamic || !main.querySelector('[' + dynamic[0] + ']')) {
     unmountView?.();
@@ -270,7 +273,7 @@ function focus() {
   const suggested = timer.mode === 'focus' ? (state.cycle % 4 === 0 ? 'long' : 'short') : 'focus';
   const action = timer.finished ? button(modes[suggested], 'mode', {style: 'primary', data: `data-mode="${suggested}"`}) :
     button(timer.ends ? 'Pause' : timer.id ? 'Resume' : 'Start', timer.ends ? 'pause-focus' : 'start-focus', {style: 'primary', glyph: timer.ends ? 'pause' : 'play'});
-  return heading('Pomodoro', 'Work in sessions with short and long breaks.') +
+  return heading('Pomodoro', 'Work in sessions with short and long breaks.', link('Ranked focus', 'ranked')) +
     `<div class="split focus-layout"><section class="card focus-page" aria-label="Session timer">
       <div class="mode-tabs" role="group" aria-label="Timer mode">${Object.entries(modes).map(([mode, label]) =>
         button(label, 'mode', {data: `data-mode="${mode}" aria-pressed="${timer.mode === mode}"`, disabled: Boolean(timer.id && !timer.finished && timer.mode !== mode)})).join('')}</div>

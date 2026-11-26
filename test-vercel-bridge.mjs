@@ -29,6 +29,7 @@ const handle = createStuddeHandler(env, (url, init) => {
 const go = (path, options) => handle(new Request(vercel + path, options));
 
 assert.equal((await go('/api/account', {headers: owner})).status, 401);
+assert.equal((await go('/api/ranked', {headers: owner})).status, 401);
 assert.equal(calls, 0);
 assert.equal((await worker.fetch(new Request(site + '/vercel-auth/api', {method: 'POST', headers: owner}), env)).status, 401);
 assert.equal((await handle(new Request('https://preview.example.com/api/account'))).status, 401);
@@ -62,6 +63,10 @@ assert.equal(calls, 1);
 const badRole = await go('/api/account/roles', {method: 'POST', headers: {cookie: session, 'content-type': 'application/json', origin: vercel}, body: '{}'});
 assert.equal(badRole.status, 400);
 assert.equal(calls, 2);
+const ranked = await go('/api/studde?studde_route=/api/ranked', {headers: {cookie: session}});
+assert.equal(ranked.status, 503);
+assert.equal((await ranked.json()).error, 'Ranked lobby couldn’t load. Try again shortly.');
+assert.equal(calls, 3);
 const signOut = await go('/signout-with-chatgpt', {headers: {cookie: session}});
 assert.match(signOut.headers.getSetCookie()[0], /Max-Age=0/);
 assert.equal(await bridgeOpen(env.STUDDE_BRIDGE_KEY, 'studde-session', callback.searchParams.get('ticket')), null);
