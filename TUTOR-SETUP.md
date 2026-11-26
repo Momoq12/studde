@@ -1,6 +1,6 @@
 # Studde tutor booking
 
-The private deployment starts with sample listings. Students can reserve a demo session or use eSewa's test checkout. Demo sessions never create a real meeting or charge.
+Browse tutors lists approved and managed profiles. Previously created demo bookings remain in My bookings.
 
 ## Tutor applications
 

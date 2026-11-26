@@ -66,14 +66,13 @@ async function activeSlots(env, tutor, mode) {
     .bind(tutor.id, mode, now).all()).results;
 }
 
-function tutorSlots(tutor, mode, now = Date.now()) {
-  const slots = mode === 'live' ? tutor.slots : sampleTimes(tutor, now);
-  return slots.filter(slot => slot.startsAt >= now + (mode === 'demo' ? 0 : leadTime));
+function tutorSlots(tutor, now = Date.now()) {
+  return tutor.slots.filter(slot => slot.startsAt >= now + leadTime);
 }
 
-function projectTutor(tutor, mode, now) {
+function projectTutor(tutor, now) {
   const {id, name, subject, amount, minutes, bio, tone} = tutor;
-  return {id, name, subject, amount, minutes, bio, tone, hasTimes: tutorSlots(tutor, mode, now).length > 0};
+  return {id, name, subject, amount, minutes, bio, tone, hasTimes: tutorSlots(tutor, now).length > 0};
 }
 
 function projectBooking(booking, teaching = false) {
@@ -187,16 +186,15 @@ async function tutorApi(request, env, url) {
       const provider = data.provider ?? methods[0];
       if (!methods.includes(provider)) return failure(503, 'This payment method is unavailable for this tutor.');
       if (tutor.accountEmail && tutor.accountEmail === accountEmail(request)) return failure(409, 'Choose a different tutor to book a session.');
-      const bookingMode = provider === 'demo' ? 'demo' : mode;
-      const slot = tutorSlots(tutor, bookingMode).find(item => item.startsAt === data.startsAt);
+      const slot = tutorSlots(tutor).find(item => item.startsAt === data.startsAt);
       if (!slot) return failure(409, 'That time is no longer available. Choose another time.');
-      return holdBooking(env, tutor, slot, bookingMode, provider, student);
+      return holdBooking(env, tutor, slot, mode, provider, student);
     }
   }
   if (method === 'GET' && path === '/api/tutors') {
     const {tutors, mode, checkout, methods} = await tutorCatalog(env);
     const now = Date.now();
-    return json({tutors: tutors.map(tutor => projectTutor(tutor, mode, now)), mode, checkout, methods});
+    return json({tutors: tutors.map(tutor => projectTutor(tutor, now)), mode, checkout, methods});
   }
   if (method === 'GET' && path === '/api/tutors/slots') {
     const {tutors, mode, checkout, methods} = await tutorCatalog(env);
@@ -205,9 +203,8 @@ async function tutorApi(request, env, url) {
     if (!checkout) return json({slots: []});
     const provider = url.searchParams.get('provider') ?? methods[0];
     if (!methods.includes(provider)) return failure(400, 'Choose an available payment method.');
-    const bookingMode = provider === 'demo' ? 'demo' : mode;
-    const active = await activeSlots(env, tutor, bookingMode);
-    const slots = tutorSlots(tutor, bookingMode).filter(slot => !active.some(booking =>
+    const active = await activeSlots(env, tutor, mode);
+    const slots = tutorSlots(tutor).filter(slot => !active.some(booking =>
       slot.startsAt < booking.starts_at + booking.minutes * 60000 &&
       booking.starts_at < slot.startsAt + tutor.minutes * 60000
     ));

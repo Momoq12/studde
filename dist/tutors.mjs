@@ -125,11 +125,12 @@ export function renderTutors(root) {
     try {
       directory ||= await api();
       if (!active || tab !== 'browse') return;
-      if (directory.mode !== 'live') notice(directory.mode === 'sandbox' ?
-        'Sample tutors and test payments. No real sessions or charges.' :
-        'Demo directory. Sample tutors and rates let you try booking without a charge.');
-      else if (!directory.checkout && directory.tutors.some(tutor => tutor.hasTimes !== false)) notice('Checkout is temporarily unavailable.', true);
+      if (!directory.checkout && directory.tutors.some(tutor => tutor.hasTimes !== false)) notice('Checkout is temporarily unavailable.', true);
       else notice('');
+      if (!directory.tutors.length) {
+        content.innerHTML = '<section class="card tutor-empty"><h2>No tutors listed yet</h2><p class="muted">Approved tutor profiles will appear here.</p></section>';
+        return;
+      }
       content.innerHTML = directoryMarkup();
       const subject = view.querySelector('[data-tutor-subject]');
       const search = view.querySelector('[data-tutor-search]');

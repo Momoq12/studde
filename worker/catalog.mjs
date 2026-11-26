@@ -1,22 +1,3 @@
-const sampleTutors = [
-  {id: 'sample-maya', name: 'Maya', subject: 'Mathematics', amount: 80000, minutes: 60, bio: 'Algebra, geometry, and exam practice.', tone: 'lavender'},
-  {id: 'sample-aarav', name: 'Aarav', subject: 'Physics', amount: 95000, minutes: 60, bio: 'Mechanics, electricity, and problem solving.', tone: 'lime'},
-  {id: 'sample-nisha', name: 'Nisha', subject: 'English', amount: 65000, minutes: 45, bio: 'Writing, grammar, and reading comprehension.', tone: 'peach'},
-  {id: 'sample-rohan', name: 'Rohan', subject: 'Computer Science', amount: 90000, minutes: 60, bio: 'Programming fundamentals and Python exercises.', tone: 'sky'},
-  {id: 'sample-anika', name: 'Anika', subject: 'Chemistry', amount: 85000, minutes: 60, bio: 'Chemical equations, organic chemistry, and revision.', tone: 'lavender'}
-];
-
-function sampleTimes(tutor, now) {
-  const day = new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Kathmandu', year: 'numeric', month: '2-digit', day: '2-digit'}).format(now);
-  const dayStart = Date.parse(day + 'T00:00:00+05:45');
-  const shift = sampleTutors.indexOf(tutor) % 3;
-  return Array.from({length: 7}, (_, offset) => [10 + shift, 15 + shift].map(hour => ({
-    startsAt: dayStart + ((offset + 1) * 24 + hour) * 3600000,
-    meetingLabel: 'Demo session',
-    meetingUrl: null
-  }))).flat();
-}
-
 function secureLink(value) {
   if (!value) return null;
   const url = new URL(value);
@@ -45,10 +26,6 @@ async function tutorCatalog(env) {
   }
   const tutors = [...approved, ...curated];
   if (new Set(tutors.map(tutor => tutor.id)).size !== tutors.length) throw new Error('Invalid tutor catalog');
-  if (tutors.length) {
-    const methods = paymentMethods(env, 'live');
-    return {tutors, mode: 'live', checkout: methods.length > 0, methods};
-  }
-  const testMethods = paymentMethods(env, 'sandbox');
-  return {tutors: sampleTutors, mode: testMethods.length ? 'sandbox' : 'demo', checkout: true, methods: [...testMethods, 'demo']};
+  const methods = tutors.length ? paymentMethods(env, 'live') : [];
+  return {tutors, mode: 'live', checkout: methods.length > 0, methods};
 }
