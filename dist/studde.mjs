@@ -149,7 +149,6 @@ function render() {
   displayedDay = dayKey(now);
   nav.innerHTML = Object.entries(sections).filter(([name]) => name !== 'account').map(([name, [label, glyph]]) =>
     `<a class="nav-link" href="#${name}" aria-label="${label}" ${page === name ? 'aria-current="page"' : ''}>${icon(glyph)}<span class="nav-desktop-label">${label}</span><span class="nav-mobile-label">${mobileLabels[name] ?? label}</span></a>`).join('');
-  $('#breadcrumb').textContent = sections[page][0];
   $('#today-date').innerHTML = icon('calendar') + '<span>' + dateWith(now, {month: 'short', day: 'numeric'}) + '</span>';
   $('#today-date').setAttribute('aria-label', 'Open today’s class schedule');
   const accountLink = $('#account-link');
@@ -176,8 +175,9 @@ function render() {
   updateClocks();
 }
 
-function dial() {
-  return `<div class="dial" data-dial><div class="dial-inner"><span class="dial-time" data-pomodoro></span><span class="dial-label">${modes[state.timer.mode]}</span></div></div>`;
+function dial(orbital = false) {
+  const art = orbital ? '<canvas class="orbit-art" width="640" height="640" aria-hidden="true"></canvas>' : '';
+  return `<div class="dial${orbital ? ' orbital-dial' : ''}" data-dial>${art}<div class="dial-inner"><span class="dial-time" data-pomodoro></span><span class="dial-label">${modes[state.timer.mode]}</span></div></div>`;
 }
 
 function classesFor(day) {
@@ -198,24 +198,34 @@ function overview(now) {
   const items = classesFor(localDay(now));
   const recent = sortedNotes().slice(0, 3);
   const timer = state.timer;
-  const title = timer.ends ? 'Session in progress' : timer.finished ? 'Session complete' : timer.id ? 'Session paused' : 'Focus session';
+  const status = timer.ends ? 'In progress' : timer.finished ? 'Complete' : timer.id ? 'Paused' : 'Ready to start';
   const start = timer.ends || timer.finished || timer.id
     ? link('Open timer', 'focus')
     : button('Start session', 'start-from-home', {style: 'primary', glyph: 'play'});
   const today = state.logs.filter(log => dayKey(new Date(log.started)) === dayKey(now)).reduce((sum, log) => sum + log.seconds, 0);
-  return heading('Study overview', 'Today’s classes, notes, and recorded study time.', button('New note', 'new-note', {style: 'subdued', glyph: 'plus'}), dateWith(now, {weekday: 'long', month: 'long', day: 'numeric'})) +
-    `<div class="dashboard">
-      <section class="card focus-hero" aria-label="Pomodoro">
-        <div class="hero-content"><p class="eyebrow">Pomodoro</p><h2>${title}</h2>${start}</div>${dial()}
-      </section>
+  return `<div class="study-spread">
+    <header class="spread-heading">
+      <time class="eyebrow" datetime="${dayInput(now)}">${dateWith(now, {weekday: 'long', month: 'long', day: 'numeric'})}</time>
+      <h1>Study <span>overview</span></h1>
+    </header>
+    <section class="focus-plate" aria-labelledby="overview-focus">
+      <div class="plate-header"><h2 id="overview-focus">Pomodoro</h2><p>${status}</p></div>
+      ${dial(true)}
+      <div class="plate-actions">${start}</div>
+    </section>
+    <div class="study-ledger">
       <section class="card">${cardHead('Today’s classes', link('Timetable', 'classes'))}
-        ${items.length ? `<div class="class-list">${items.map(item => classRow(item, false)).join('')}</div>` : empty('No classes scheduled today', 'Add a class to your weekly timetable.', button('Add class', 'new-class', {style: 'quiet', glyph: 'plus'}))}
+        ${items.length ? `<div class="class-list">${items.map(item => classRow(item, false)).join('')}</div>` : empty('No classes scheduled today', '', button('Add class', 'new-class', {style: 'quiet', glyph: 'plus'}))}
       </section>
-      <section class="card">${cardHead('Study time', link('Time log', 'time'))}<div class="metric-number">${duration(today)}</div><span class="metric-caption">Recorded today</span>${chart(now)}</section>
       <section class="card">${cardHead('Recent notes', link('All notes', 'notes'))}
-        ${recent.length ? `<div class="note-list">${recent.map(note => `<div class="item"><div class="item-main"><h3>${html(note.title)}</h3><p>${dateTime(note.updated)}</p></div>${button('Open', 'edit-note', {style: 'quiet', data: `data-id="${html(note.id)}" aria-label="Open ${html(note.title)}"`})}</div>`).join('')}</div>` : empty('No notes yet', 'Create a note for a class or a quick thought.', button('Create note', 'new-note', {style: 'quiet', glyph: 'plus'}))}
+        ${recent.length ? `<div class="note-list">${recent.map(note => `<div class="item"><div class="item-main"><h3>${html(note.title)}</h3><p>${dateTime(note.updated)}</p></div>${button('Open', 'edit-note', {style: 'quiet', data: `data-id="${html(note.id)}" aria-label="Open ${html(note.title)}"`})}</div>`).join('')}</div>` : empty('No notes yet')}
+        ${button('New note', 'new-note', {style: 'quiet', glyph: 'plus'})}
       </section>
-    </div>`;
+      <section class="card study-metric">${cardHead('Study time', link('Time log', 'time'))}
+        <p class="metric-reading"><span class="metric-number">${duration(today)}</span><span class="metric-caption">Recorded today</span></p>${chart(now)}
+      </section>
+    </div>
+  </div>`;
 }
 
 function chart(now) {
@@ -308,12 +318,59 @@ function remaining(timer = state.timer, at = Date.now()) {
   return timer.ends ? Math.max(0, Math.ceil((timer.ends - at) / 1000)) : timer.left;
 }
 
+function paintOrbit(canvas, progress) {
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  const step = Math.round(progress * 120);
+  if (canvas.dataset.step === String(step)) return;
+  canvas.dataset.step = String(step);
+  context.clearRect(0, 0, 640, 640);
+  context.save();
+  context.translate(320, 320);
+
+  // The tilted contours give the clock depth while leaving its display clear.
+  const tilts = [-.68, -.41, -.16, .14, .4, .65];
+  for (const [index, tilt] of tilts.entries()) {
+    const major = 285 - index * 4;
+    const minor = 172 + index * 9;
+    const cos = Math.cos(tilt);
+    const sin = Math.sin(tilt);
+    for (let point = 0; point < 168; point += 1) {
+      const theta = point / 168 * 2 * Math.PI;
+      const x = major * Math.cos(theta);
+      const y = minor * Math.sin(theta);
+      const radius = 1.2 + .55 * (1 + Math.sin(theta - tilt));
+      context.fillStyle = index % 2 ? '#6e8f82' : '#2f6758';
+      context.globalAlpha = .34 + .24 * (1 + Math.cos(theta + tilt));
+      context.beginPath();
+      context.arc(x * cos - y * sin, x * sin + y * cos, radius, 0, 2 * Math.PI);
+      context.fill();
+    }
+  }
+
+  context.globalAlpha = 1;
+  for (let point = 0; point < 120; point += 1) {
+    const theta = point / 120 * 2 * Math.PI - Math.PI / 2;
+    const majorTick = point % 10 === 0;
+    context.fillStyle = point < step ? '#15594a' : majorTick ? '#527268' : '#9aac9f';
+    context.beginPath();
+    context.arc(143 * Math.cos(theta), 143 * Math.sin(theta), majorTick ? 3.2 : 1.35, 0, 2 * Math.PI);
+    context.fill();
+  }
+  context.restore();
+}
+
 function updateClocks() {
   const timer = state.timer;
   const left = remaining();
+  const progress = Math.min(1, Math.max(0, 1 - left / timer.duration));
   for (const dialElement of document.querySelectorAll('[data-dial]')) {
-    $('[data-pomodoro]', dialElement).textContent = clockString(left);
-    dialElement.style.setProperty('--progress', ((timer.duration - left) / timer.duration * 100) + '%');
+    const time = $('[data-pomodoro]', dialElement);
+    const next = clockString(left);
+    if (time.textContent !== next) time.textContent = next;
+    dialElement.style.setProperty('--progress', (progress * 100) + '%');
+    const canvas = $('.orbit-art', dialElement);
+    if (canvas) paintOrbit(canvas, progress);
   }
   const watchElement = $('[data-watch]');
   if (watchElement) watchElement.textContent = clockString(state.watch.started ? Math.floor(Math.max(0, Date.now() - state.watch.started) / 1000) : 0, true);
@@ -430,7 +487,7 @@ function updateInstall() {
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   for (const element of document.querySelectorAll('[data-action="install"]')) {
     element.hidden = Boolean(standalone);
-    element.innerHTML = icon('download') + (element.classList.contains('install') ? 'Install app' : '');
+    element.innerHTML = icon('download');
   }
 }
 
