@@ -314,42 +314,59 @@ function clockString(seconds, withHours = false) {
 }
 
 function remaining(timer = state.timer, at = Date.now()) {
-  return timer.ends ? Math.max(0, Math.ceil((timer.ends - at) / 1000)) : timer.left;
+  return timer.ends ? Math.max(0, (timer.ends - at) / 1000) : timer.left;
 }
 
-function paintOrbit(canvas, minutes, complete) {
-  const frame = minutes + '/' + complete;
+let orbitPaths;
+
+function paintOrbit(canvas, minutes, complete, fraction) {
+  const frame = minutes + '/' + complete + '/' + Math.floor(fraction * 240);
   if (canvas.dataset.frame === frame) return;
   const context = canvas.getContext('2d');
   if (!context) return;
+  if (orbitPaths?.minutes !== minutes) {
+    const base = new Path2D();
+    const arms = Array.from({length: minutes}, (_, minute) => {
+      const arm = new Path2D();
+      traceSpiral(arm, minute, minutes);
+      base.addPath(arm);
+      return arm;
+    });
+    orbitPaths = {minutes, base, arms, complete: -1};
+  }
+  if (orbitPaths.complete !== complete) {
+    const lit = new Path2D();
+    for (const arm of orbitPaths.arms.slice(0, complete)) lit.addPath(arm);
+    Object.assign(orbitPaths, {complete, lit});
+  }
   canvas.dataset.frame = frame;
   context.clearRect(0, 0, 640, 640);
   context.save();
   context.translate(320, 320);
   context.lineCap = 'round';
-  context.lineWidth = Math.min(2.4, 68 / minutes);
+  const width = Math.min(2.4, 68 / minutes);
+  context.lineWidth = width;
+  context.strokeStyle = '#9aaba3';
+  context.stroke(orbitPaths.base);
 
-  // Each arm starts one minute clockwise from the previous arm.
-  for (let minute = 0; minute < minutes; minute += 1) {
-    if (minute === complete - 1) continue;
-    context.strokeStyle = minute < complete ? '#38705d' : '#9aaba3';
-    context.beginPath();
-    traceSpiral(context, minute, minutes);
-    context.stroke();
-  }
-  if (complete > 0) {
-    // Draw the newest arm last so its highlight stays distinct in long sessions.
-    context.beginPath();
-    traceSpiral(context, complete - 1, minutes);
-    context.shadowColor = '#46b88f';
-    context.shadowBlur = 13;
-    context.strokeStyle = '#30a77e';
-    context.lineWidth = 6;
-    context.stroke();
-    context.shadowBlur = 0;
-    context.strokeStyle = '#ceffdf';
-    context.lineWidth = 2;
-    context.stroke();
+  // Both paths use the same glow, so an arm keeps its appearance at the minute boundary.
+  const current = orbitPaths.arms[complete];
+  const layers = [
+    ['#48bb8e', width * 3.8, .24],
+    ['#237a5c', width * 1.5, 1],
+    ['#baf5d5', width * .65, 1]
+  ];
+  for (const [color, strokeWidth, opacity] of layers) {
+    context.strokeStyle = color;
+    context.lineWidth = strokeWidth;
+    if (complete > 0) {
+      context.globalAlpha = opacity;
+      context.stroke(orbitPaths.lit);
+    }
+    if (current && fraction > 0) {
+      context.globalAlpha = opacity * fraction;
+      context.stroke(current);
+    }
   }
   context.restore();
 }
@@ -374,15 +391,16 @@ function updateClocks() {
   const timer = state.timer;
   const left = remaining();
   const minutes = Math.ceil(timer.duration / 60);
-  const complete = minutes - Math.min(minutes, Math.max(0, Math.ceil(left / 60)));
+  const elapsed = Math.min(minutes, Math.max(0, (timer.duration - left) / 60));
+  const complete = Math.floor(elapsed);
   for (const dialElement of document.querySelectorAll('[data-dial]')) {
     const time = $('[data-pomodoro]', dialElement);
-    const next = clockString(left);
+    const next = clockString(Math.ceil(left));
     if (time.textContent !== next) time.textContent = next;
     const minuteLabel = $('[data-minutes]', dialElement);
     const progressLabel = `${complete} / ${minutes} min`;
     if (minuteLabel.textContent !== progressLabel) minuteLabel.textContent = progressLabel;
-    paintOrbit($('.orbit-art', dialElement), minutes, complete);
+    paintOrbit($('.orbit-art', dialElement), minutes, complete, elapsed - complete);
   }
   const watchElement = $('[data-watch]');
   if (watchElement) watchElement.textContent = clockString(state.watch.started ? Math.floor(Math.max(0, Date.now() - state.watch.started) / 1000) : 0, true);
