@@ -32,6 +32,8 @@ export function renderRanked(main) {
   let duration = 25;
   let nextRefresh = 0;
   view.innerHTML = `<header class="page-heading"><div><h1>Ranked</h1><p class="subtitle">Study for points and climb the ranks.</p></div></header>
+    <nav class="community-links" aria-label="Study lobby"><a class="button quiet" href="#ranked" aria-current="page">Ranked</a>
+      <a class="button quiet" href="#groups">Find groups</a><a class="button quiet" href="#live">Live sessions</a></nav>
     <p class="rank-feedback muted" data-rank-status role="status">Loading Ranked…</p>
     <div class="split ranked-spread" data-rank-spread hidden>
       <section class="card"><div data-rank-profile></div><div data-rank-timer></div></section>

@@ -3,6 +3,7 @@ import {renderAccount} from './account.mjs';
 import {renderRanked} from './ranked.mjs';
 import {openPlannerStorage, plannerSessionKey} from './planner-storage.mjs';
 import {dateKey as dayInput, studyProgress, studyWeek} from './study-progress.mjs';
+import {renderStudyCommunity, stopStudyPresence, syncStudyPresence, toggleStudyPresence} from './study-community.mjs';
 
 const paths = {
   overview: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -30,6 +31,8 @@ const sections = {
   focus: ['Pomodoro', 'timer'],
   time: ['Time log', 'clock'],
   ranked: ['Ranked', 'ranked'],
+  groups: ['Find groups', 'ranked'],
+  live: ['Live sessions', 'ranked'],
   tutors: ['Tutors', 'tutors'],
   account: ['Account', 'account']
 };
@@ -154,8 +157,8 @@ function render() {
   if (!ready) return;
   const now = new Date();
   displayedDay = dayInput(now);
-  const active = page === 'classes' ? 'planner' : page;
-  nav.innerHTML = Object.entries(sections).filter(([name]) => name !== 'account' && name !== 'classes').map(([name, [label, glyph]]) =>
+  const active = page === 'classes' ? 'planner' : ['groups', 'live'].includes(page) ? 'ranked' : page;
+  nav.innerHTML = Object.entries(sections).filter(([name]) => !['account', 'classes', 'groups', 'live'].includes(name)).map(([name, [label, glyph]]) =>
     `<a class="nav-link" href="#${name}" aria-label="${label}" ${active === name ? 'aria-current="page"' : ''}>${icon(glyph)}<span class="nav-desktop-label">${label}</span><span class="nav-mobile-label">${mobileLabels[name] ?? label}</span></a>`).join('');
   $('#today-date').innerHTML = icon('calendar') + '<span>' + dateWith(now, {month: 'short', day: 'numeric'}) + '</span>';
   $('#today-date').setAttribute('aria-label', 'Open today’s class schedule');
@@ -166,7 +169,8 @@ function render() {
   else accountLink.removeAttribute('aria-current');
   document.title = page === 'overview' ? 'Studde' : sections[page][0] + ' • Studde';
   const views = {overview, classes, notes, focus, time, planner};
-  const dynamicViews = {tutors: ['data-tutor-view', renderTutors], account: ['data-account-view', renderAccount], ranked: ['data-ranked-view', renderRanked]};
+  const dynamicViews = {tutors: ['data-tutor-view', renderTutors], account: ['data-account-view', renderAccount], ranked: ['data-ranked-view', renderRanked],
+    groups: ['data-community-groups', root => renderStudyCommunity(root, false)], live: ['data-community-live', root => renderStudyCommunity(root, true)]};
   const dynamic = dynamicViews[page];
   if (!dynamic || !main.querySelector('[' + dynamic[0] + ']')) {
     unmountView?.();
@@ -181,6 +185,7 @@ function render() {
   }
   updateInstall();
   updateClocks();
+  syncStudyPresence(state.timer);
 }
 
 function hourglass() {
@@ -219,7 +224,7 @@ function overview(now) {
     <section class="focus-plate" aria-labelledby="overview-focus">
       <div class="plate-header"><h2 id="overview-focus">${timer.mode === 'countdown' ? 'Countdown' : 'Pomodoro'}</h2><p>${status}</p></div>
       ${hourglass()}
-      <div class="plate-actions">${start}</div>
+      <div class="plate-actions">${start}${link('Live sessions', 'live')}</div>
     </section>
     <div class="study-ledger">
       <section class="card">${cardHead('Today’s classes', link('Timetable', 'classes'))}
@@ -323,7 +328,9 @@ function focus() {
   const full = main.classList.contains('timer-fullscreen');
   const status = timer.finished ? (timer.mode === 'focus' || countdown ? 'Session added to your time log.' : 'Break complete.') :
     timer.ends ? 'Session in progress' : timer.id ? 'Paused' : 'Ready to start';
-  return heading('Pomodoro', 'Set a focus interval, take a break or run a standalone countdown.', link('Ranked focus', 'ranked')) +
+  const group = new URLSearchParams(location.hash.split('?')[1]).has('group');
+  return heading('Pomodoro', 'Set a focus interval, take a break or run a standalone countdown.',
+    `<div class="timer-links">${link('Ranked focus', 'ranked')}${link('Live sessions', 'live')}</div>`) +
     `<div class="split focus-layout"><section class="card focus-page" aria-label="Session timer">
       <div class="mode-tabs" role="group" aria-label="Timer mode">${Object.entries(timerLabels).map(([mode, label]) =>
         button(label, 'mode', {data: `data-mode="${mode}" aria-pressed="${timer.mode === mode}"`, disabled: locked && timer.mode !== mode})).join('')}</div>
@@ -342,6 +349,10 @@ function focus() {
       <p class="notice">Every fourth focus session is followed by a long break.</p>`}
       <div class="timer-subject">${subjectSelect(timer.subject, {disabled: locked, attributes: 'id="timer-subject"'})}
         ${state.subjects.length ? '' : link('Add subjects in Planner', 'planner')}</div>
+      ${(timer.mode === 'focus' || countdown) ? `<div class="timer-sharing"><h2>Live sessions</h2>
+        <p class="muted">${group ? 'Share an alias and elapsed time with this group.' : 'Share an alias and elapsed time in the study lobby.'}</p>
+        ${!storageKey ? link('Sign in to share', 'account') : timer.ends ?
+          button('Share this session', 'share-focus') + '<p class="muted" data-share-alias role="status"></p>' : '<p class="muted">Start the timer to share a session.</p>'}</div>` : ''}
     </section></div>`;
 }
 
@@ -590,6 +601,7 @@ function startFocus(at = Date.now()) {
 
 function tick() {
   const timer = state.timer;
+  syncStudyPresence(timer);
   if (timer.ends && timer.ends <= Date.now()) {
     const ended = timer.ends;
     timer.ends = null;
@@ -745,6 +757,7 @@ async function install() {
 
 document.addEventListener('click', event => {
   if (event.target.closest('[data-sign-out]')) {
+    stopStudyPresence();
     try { localStorage.removeItem(plannerSessionKey); } catch {}
     storageKey = null;
     state = structuredClone(base);
@@ -806,6 +819,7 @@ document.addEventListener('click', event => {
     startFocus();
     changed();
   }
+  if (action === 'share-focus') void toggleStudyPresence(state.timer, toast);
   if (action === 'pause-focus') {
     const timer = state.timer;
     const left = remaining(timer);
@@ -917,6 +931,11 @@ $('#today-date').addEventListener('click', () => {
 window.addEventListener('hashchange', () => {
   if (location.hash === '#main') return;
   page = route();
+  if (page === 'live') {
+    unmountView?.();
+    unmountView = undefined;
+    main.replaceChildren();
+  }
   if (page !== 'focus' && main.classList.contains('timer-fullscreen')) void fullscreen(false);
   if (dialog.open) closeDialog();
   render();

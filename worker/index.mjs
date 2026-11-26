@@ -223,6 +223,9 @@ const studdeWorker = {
     if (url.pathname === '/api/ranked') {
       try { return await rankedApi(request, env, url); } catch { return failure(503, 'Ranked lobby couldn’t load. Try again shortly.'); }
     }
+    if (url.pathname === '/api/study-community') {
+      try { return await studyCommunityApi(request, env, url); } catch { return failure(503, 'The study lobby couldn’t load. Try again shortly.'); }
+    }
     if (url.pathname.startsWith('/api/tutors')) {
       try {
         return await tutorApi(request, env, url);

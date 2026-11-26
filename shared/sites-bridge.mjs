@@ -47,7 +47,7 @@ export async function bridgeDigest(text) {
 
 export function bridgeRoute(path, method) {
   if (path === '/tutor-payment/esewa/start') return method === 'GET';
-  if (path === '/api/ranked') return method === 'GET' || method === 'POST';
+  if (path === '/api/ranked' || path === '/api/study-community') return method === 'GET' || method === 'POST';
   return (method === 'GET' || method === 'POST') && /^\/api\/(account|tutors)(\/[a-z-]+)*$/.test(path);
 }
 

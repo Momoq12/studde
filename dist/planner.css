@@ -255,6 +255,25 @@ h3 { font-weight: 700; font-size: 1rem; line-height: 1.35; }
 .timer-fullscreen .hourglass { width: min(100%, 38dvh, 400px); max-width: none; margin-block: 0 16px; }
 .timer-fullscreen .dial-time { font-size: clamp(2.8rem, 10vw, 6rem); }
 
+.community-links {
+  display: flex; flex-wrap: wrap; gap: 8px; border-block-start: 1px solid var(--line);
+  margin-block-end: 24px;
+}
+.community-links .button { border-radius: 0; border-block-end: 2px solid transparent; }
+.community-links [aria-current='page'] { border-block-end-color: var(--accent); color: var(--accent); }
+[data-lobby-message]:empty, [data-share-alias]:empty { display: none; }
+.community-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: end; margin-block-end: 16px; }
+.community-search { max-width: 420px; margin-block-end: 16px; }
+.community-list { list-style: none; margin: 0; padding: 0; border-block-start: 1px solid var(--line); }
+.community-list .item { padding-block: 16px; }
+.community-list h2 { font: 650 1rem/1.35 'DM Sans', sans-serif; letter-spacing: 0; }
+.community-list small { font-size: .875rem; font-weight: 400; color: var(--muted); }
+.community-actions { display: flex; align-items: center; justify-content: end; flex-wrap: wrap; gap: 8px; }
+.community-empty { padding-block: 16px; color: var(--muted); }
+.session-elapsed { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 700; white-space: nowrap; }
+.timer-sharing { display: grid; justify-items: start; gap: 8px; border-block-start: 1px solid var(--line); margin-block-start: 16px; padding-block-start: 16px; }
+.timer-links { display: flex; flex-wrap: wrap; gap: 8px; }
+
 .form-grid { display: grid; gap: 12px; }
 label { display: grid; gap: 6px; font-size: .925rem; font-weight: 650; color: var(--ink); min-width: 0; }
 input, textarea, select {
@@ -350,6 +369,9 @@ dialog::backdrop { background: #14282099; }
   .dialog-heading h2 { font-size: clamp(1.18rem, 5vw, 1.5rem); }
   .nav-link { font-size: .71rem; }
   .watch-fields { grid-template-columns: minmax(0, 1fr); }
+  .community-list .item:has(.community-actions) { align-items: start; flex-direction: column; }
+  .community-actions { justify-content: start; }
+  .community-links { gap: 4px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   :is(a, button, input, select, textarea, summary) { transition: background-color var(--motion), border-color var(--motion), color var(--motion), text-decoration-color var(--motion); }
