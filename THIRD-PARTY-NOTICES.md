@@ -1,3 +1,9 @@
+# Nepali-Date
+
+`dist/calendar-bs-data.mjs` contains Bikram Sambat month lengths adapted from
+Subesh Bhandari’s [Nepali-Date](https://github.com/subeshb1/Nepali-Date/tree/f14e039965ec50ebe0a5954b5eff006957238b9e).
+The MIT license and copyright notice accompany the data in that file.
+
 # QR Code Generator for JavaScript
 
 `dist/qrcode.mjs` comes from the `qrcode-generator` npm package, version 2.0.4.

@@ -1,5 +1,5 @@
-const cacheName = 'studyframe-v26';
-const appFiles = ['./', './index.html', './planner.css', './studde.mjs', './study-progress.mjs', './study-community.mjs', './cover.mjs', './cover.css', './tutor-directory.css', './tutors.mjs', './become-tutor.js', './account.css', './account.mjs', './ranked.mjs', './ranked.css', './planner-storage.mjs', './qrcode.mjs', './dm-sans.woff2', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png', './apple-touch-icon.png'];
+const cacheName = 'studyframe-v27';
+const appFiles = ['./', './index.html', './planner.css', './studde.mjs', './study-progress.mjs', './calendar-dates.mjs', './calendar-bs-data.mjs', './study-community.mjs', './cover.mjs', './cover.css', './tutor-directory.css', './tutors.mjs', './become-tutor.js', './account.css', './account.mjs', './ranked.mjs', './ranked.css', './planner-storage.mjs', './qrcode.mjs', './dm-sans.woff2', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(appFiles)).then(() => self.skipWaiting()));

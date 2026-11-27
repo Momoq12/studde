@@ -4,6 +4,7 @@ import {renderRanked} from './ranked.mjs';
 import {openPlannerStorage, plannerSessionKey} from './planner-storage.mjs';
 import {dateKey as dayInput, studyProgress, studyWeek} from './study-progress.mjs';
 import {renderStudyCommunity, stopStudyPresence, syncStudyPresence, toggleStudyPresence} from './study-community.mjs';
+import {calendarMonth, civilDay, civilKey, formatEnglish, formatNepali, nepaliDate, nepaliDigits, weekday} from './calendar-dates.mjs';
 
 const paths = {
   overview: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -27,6 +28,7 @@ const icon = name => '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="
 const sections = {
   overview: ['Overview', 'overview'],
   planner: ['Planner', 'planner'],
+  calendar: ['Calendar', 'calendar'],
   classes: ['Classes', 'calendar'],
   notes: ['Notes', 'notes'],
   focus: ['Pomodoro', 'timer'],
@@ -44,12 +46,16 @@ const colors = {lilac: '#7a6b8f', green: '#438262', blue: '#4b7185', coral: '#a2
 const mobileLabels = {overview: 'Home', focus: 'Focus', time: 'Time', groups: 'Groups'};
 const base = {
   notes: [], classes: [], logs: [], subjects: [], tasks: [], habits: [],
-  settings: {focus: 25, short: 5, long: 15, countdown: 45, autoBreaks: false, weeklyMinutes: 0},
+  settings: {focus: 25, short: 5, long: 15, countdown: 45, autoBreaks: false, weeklyMinutes: 0, calendarMode: 'ad'},
   timer: {mode: 'focus', duration: 1500, left: 1500, ends: null, id: null, started: null, finished: false, subject: null},
   watch: {started: null, label: '', subject: null},
   cycle: 0
 };
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const calendarWeekdays = {
+  ad: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  bs: ['आइत', 'सोम', 'मङ्गल', 'बुध', 'बिही', 'शुक्र', 'शनि']
+};
 const dateWith = (date, options) => new Intl.DateTimeFormat(undefined, options).format(date);
 const localDay = (date = new Date()) => (date.getDay() + 6) % 7;
 const dateTime = date => dateWith(new Date(date), {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
@@ -75,6 +81,7 @@ let editContext;
 let saveFailed = false;
 let unmountView;
 let progressRange = 7;
+let selectedCalendarDay;
 
 function load(raw) {
   const defaults = structuredClone(base);
@@ -158,18 +165,18 @@ function render() {
   if (!ready) return;
   const now = new Date();
   displayedDay = dayInput(now);
-  const active = {classes: 'planner', live: 'groups'}[page] ?? page;
-  nav.innerHTML = Object.entries(sections).filter(([name]) => !['account', 'classes', 'live'].includes(name)).map(([name, [label, glyph]]) =>
+  const active = {calendar: 'planner', classes: 'planner', live: 'groups'}[page] ?? page;
+  nav.innerHTML = Object.entries(sections).filter(([name]) => !['account', 'calendar', 'classes', 'live'].includes(name)).map(([name, [label, glyph]]) =>
     `<a class="nav-link" href="#${name}" aria-label="${label}" ${active === name ? 'aria-current="page"' : ''}>${icon(glyph)}<span class="nav-desktop-label">${label}</span><span class="nav-mobile-label">${mobileLabels[name] ?? label}</span></a>`).join('');
   $('#today-date').innerHTML = icon('calendar') + '<span>' + dateWith(now, {month: 'short', day: 'numeric'}) + '</span>';
-  $('#today-date').setAttribute('aria-label', 'Open today’s class schedule');
+  $('#today-date').setAttribute('aria-label', 'Open today’s calendar');
   const accountLink = $('#account-link');
   $('.local-state').hidden = !storageKey;
   accountLink.innerHTML = icon('account') + '<span>Account</span>';
   if (page === 'account') accountLink.setAttribute('aria-current', 'page');
   else accountLink.removeAttribute('aria-current');
   document.title = page === 'overview' ? 'Studde' : sections[page][0] + ' • Studde';
-  const views = {overview, classes, notes, focus, time, planner};
+  const views = {overview, calendar, classes, notes, focus, time, planner};
   const dynamicViews = {tutors: ['data-tutor-view', renderTutors], account: ['data-account-view', renderAccount], ranked: ['data-ranked-view', renderRanked],
     groups: ['data-community-groups', root => renderStudyCommunity(root, false)], live: ['data-community-live', root => renderStudyCommunity(root, true)]};
   const dynamic = dynamicViews[page];
@@ -193,8 +200,9 @@ function hourglass() {
   return `<div class="hourglass glyph-field" data-hourglass><canvas class="hourglass-art" width="768" height="704" aria-hidden="true"></canvas><div class="hourglass-reading"><span class="dial-time" role="timer" data-pomodoro></span><span class="hourglass-mode">${timerLabels[state.timer.mode]}</span></div></div>`;
 }
 
-function classesFor(day) {
-  return state.classes.filter(item => item.day === day).sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name));
+function classesFor(day, date) {
+  return state.classes.filter(item => item.date ? item.date === date : item.day === day)
+    .sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name));
 }
 
 function classRow(item, editable = true) {
@@ -208,7 +216,7 @@ function sortedNotes() {
 }
 
 function overview(now) {
-  const items = classesFor(localDay(now));
+  const items = classesFor(localDay(now), dayInput(now));
   const recent = sortedNotes().slice(0, 3);
   const timer = state.timer;
   const status = timer.ends ? 'In progress' : timer.finished ? 'Complete' : timer.id ? 'Paused' : 'Ready to start';
@@ -228,7 +236,7 @@ function overview(now) {
       <div class="plate-actions">${start}${link('Live sessions', 'live')}</div>
     </section>
     <div class="study-ledger">
-      <section class="card">${cardHead('Today’s classes', link('Timetable', 'classes'))}
+      <section class="card">${cardHead('Today’s classes', link('Calendar', 'calendar'))}
         ${items.length ? `<div class="class-list">${items.map(item => classRow(item, false)).join('')}</div>` : empty('No classes scheduled today', '', button('Add class', 'new-class', {style: 'quiet', glyph: 'plus'}))}
       </section>
       <section class="card">${cardHead('Recent notes', link('All notes', 'notes'))}
@@ -258,7 +266,8 @@ function chart(days) {
 
 function classes() {
   const items = classesFor(selectedDay);
-  return heading('Class timetable', 'Plan your recurring classes for each day of the week.', button('Add class', 'new-class', {style: 'primary', glyph: 'plus'})) +
+  return heading('Class timetable', 'Plan your recurring classes for each day of the week.',
+    `<div class="calendar-links">${link('Calendar', 'calendar')}${button('Add class', 'new-class', {style: 'primary', glyph: 'plus'})}</div>`) +
     `<section class="card"><div class="week-tabs" aria-label="Day of the week">${weekdays.map((day, index) =>
       `<button class="week-tab" type="button" data-action="day" data-index="${index}" aria-label="${day}" aria-pressed="${index === selectedDay}">${day.slice(0, 3)}</button>`).join('')}</div>
      ${cardHead(weekdays[selectedDay])}${items.length ? `<div class="class-list">${items.map(item => classRow(item)).join('')}</div>` : empty('No classes scheduled', 'Add a class to this day.')}</section>`;
@@ -291,18 +300,102 @@ function subjectFrom(subjectId, previous) {
   return previous?.id === subjectId ? previous : null;
 }
 
+const taskType = task => task.type === 'assignment' ? 'Assignment' : 'Work';
+
+function taskRow(task, detail = '') {
+  return `<div class="item">
+    <label class="task-check ${task.done ? 'task-done' : ''}"><input type="checkbox" data-task="${html(task.id)}" ${task.done ? 'checked' : ''}>
+      <span>${html(task.name)}<small>${taskType(task)}${detail ? ' · ' + detail : ''}</small></span></label>
+    ${button('Edit', 'edit-task', {style: 'quiet', data: `data-id="${html(task.id)}" aria-label="Edit task ${html(task.name)}"`})}
+  </div>`;
+}
+
+function calendar(now) {
+  const today = civilDay(dayInput(now));
+  const selected = selectedCalendarDay ?? today;
+  const bs = nepaliDate(selected);
+  const mode = state.settings.calendarMode === 'bs' && bs ? 'bs' : 'ad';
+  const month = calendarMonth(selected, mode);
+  const due = new Map();
+  for (const task of state.tasks) {
+    if (!task.due) continue;
+    if (!due.has(task.due)) due.set(task.due, []);
+    due.get(task.due).push(task);
+  }
+  const getEntries = day => {
+    const date = civilKey(day);
+    return {classes: classesFor((weekday(day) + 6) % 7, date), tasks: due.get(date) ?? []};
+  };
+  const cells = Array.from({length: month.end - month.start}, (_, index) => {
+    const day = month.start + index;
+    const date = civilKey(day);
+    const {classes, tasks} = getEntries(day);
+    const nepali = nepaliDate(day);
+    const adDate = Number(date.slice(-2));
+    const bsDate = nepali ? nepaliDigits(nepali.date) : '';
+    const counts = [['class', classes.length], ['assignment', tasks.filter(task => taskType(task) === 'Assignment').length],
+      ['work', tasks.filter(task => taskType(task) === 'Work').length]];
+    const titles = [...tasks.map(task => task.name), ...classes.map(item => item.name)];
+    const countLabel = counts.filter(([, count]) => count).map(([kind, count]) =>
+      `${count} ${kind}${count > 1 && kind === 'class' ? 'es' : count > 1 && kind === 'assignment' ? 's' : ''}`).join(', ');
+    return `<button class="calendar-day" type="button" data-action="calendar-day" data-date="${day}" tabindex="${day === selected ? 0 : -1}"
+      aria-pressed="${day === selected}" ${day === today ? 'aria-current="date"' : ''}
+      aria-label="${formatEnglish(day)}${countLabel ? ', ' + countLabel : ''}" ${titles.length ? `title="${html(titles.join('\n'))}"` : ''}>
+      <span class="calendar-number" aria-hidden="true">${mode === 'bs' ? `<b lang="ne">${bsDate}</b><small>${adDate}</small>` :
+        `<b>${adDate}</b>${bsDate ? `<small lang="ne">${bsDate}</small>` : ''}`}</span>
+      <span class="calendar-markers" aria-hidden="true">${counts.filter(([, count]) => count).map(([kind]) => `<i class="calendar-marker is-${kind}"></i>`).join('')}</span>
+      ${titles.length ? `<span class="calendar-preview" aria-hidden="true">${html(titles[0])}${titles.length > 1 ? ' +' + (titles.length - 1) : ''}</span>` : ''}
+    </button>`;
+  }).join('');
+  const agenda = getEntries(selected);
+  const hasItems = agenda.classes.length || agenda.tasks.length;
+  return heading('Calendar', 'See your classes, assignments and work by date.',
+    `<div class="calendar-links">${link('Study planner', 'planner')}${link('Class timetable', 'classes')}</div>`) +
+    `<div class="split calendar-layout"><section class="calendar-month" aria-labelledby="calendar-month-title">
+      <div class="calendar-tools">
+        <div class="calendar-modes" role="group" aria-label="Calendar system">
+          ${button('English (AD)', 'calendar-mode', {data: `data-mode="ad" aria-pressed="${mode === 'ad'}"`})}
+          ${button('Nepali (BS)', 'calendar-mode', {data: `data-mode="bs" aria-pressed="${mode === 'bs'}"`, disabled: !bs})}
+        </div>
+        <div class="calendar-navigation" role="group" aria-label="Month navigation">
+          ${button('Previous', 'calendar-previous', {data: `data-date="${month.previous ?? ''}" aria-label="Previous month"`, disabled: month.previous === undefined})}
+          ${button('Today', 'calendar-today', {data: `data-date="${today}"`})}
+          ${button('Next', 'calendar-next', {data: `data-date="${month.next ?? ''}" aria-label="Next month"`, disabled: month.next === undefined})}
+        </div>
+      </div>
+      <h2 id="calendar-month-title" ${mode === 'bs' ? 'lang="ne"' : ''}>${month.title}</h2>
+      <p class="calendar-range" ${mode === 'ad' && month.range ? 'lang="ne"' : ''}>${month.range || 'Nepali dates are available from 2000 to 2090 BS.'}</p>
+      <div class="calendar-weekdays" aria-hidden="true" ${mode === 'bs' ? 'lang="ne"' : ''}>${calendarWeekdays[mode].map(label => `<span>${label}</span>`).join('')}</div>
+      <div class="calendar-grid" role="group" aria-labelledby="calendar-month-title" aria-describedby="calendar-day-keys"
+        style="--first-day:${weekday(month.start) + 1}">${cells}</div>
+      <p class="calendar-help" id="calendar-day-keys">Use arrow keys to move between dates.</p>
+      <ul class="calendar-key" aria-label="Calendar markers">
+        <li><i class="calendar-marker is-class"></i> Class</li><li><i class="calendar-marker is-assignment"></i> Assignment</li><li><i class="calendar-marker is-work"></i> Work</li>
+      </ul>
+    </section><section class="card calendar-agenda" aria-labelledby="calendar-agenda-title">
+      <h2 id="calendar-agenda-title">${formatEnglish(selected)}</h2>
+      ${bs ? `<p class="muted" lang="ne">${formatNepali(bs)}</p>` : ''}
+      <div class="calendar-links">
+        ${button('Add class', 'new-class', {glyph: 'plus'})}
+        ${button('Add task', 'new-task', {glyph: 'plus', style: 'primary'})}
+      </div>
+      ${hasItems ? `<div class="calendar-agenda-items">
+        ${agenda.classes.map(item => classRow(item)).join('')}${agenda.tasks.map(task => taskRow(task)).join('')}</div>` :
+        empty('Nothing scheduled for this date')}
+    </section></div>`;
+}
+
 function planner(now) {
   const tasks = [...state.tasks].sort((a, b) => Number(Boolean(a.done)) - Number(Boolean(b.done)) ||
     (a.due || '9999').localeCompare(b.due || '9999'));
   const week = studyWeek(now);
   const today = dayInput(now);
-  return heading('Study planner', 'Keep assignments, habits and subjects in one place.', link('Class timetable', 'classes')) +
+  return heading('Study planner', 'Keep assignments, habits and subjects in one place.',
+    `<div class="calendar-links">${link('Class timetable', 'classes')}<a class="button primary" href="#calendar">Open calendar</a></div>`) +
     `<div class="split"><section class="card">${cardHead('Tasks', button('Add task', 'new-task', {glyph: 'plus'}))}
-      ${tasks.length ? tasks.map(task => `<div class="item">
-        <label class="task-check ${task.done ? 'task-done' : ''}"><input type="checkbox" data-task="${html(task.id)}" ${task.done ? 'checked' : ''}>
-          <span>${html(task.name)}${task.due ? `<small>${task.due < today && !task.done ? 'Overdue · ' : 'Due '}${dateWith(new Date(task.due + 'T12:00:00'), {month: 'short', day: 'numeric'})}</small>` : ''}</span></label>
-        ${button('Edit', 'edit-task', {style: 'quiet', data: `data-id="${html(task.id)}" aria-label="Edit task ${html(task.name)}"`})}
-      </div>`).join('') : empty('No tasks yet', 'Add an assignment, exam or study task.')}</section>
+      ${tasks.length ? tasks.map(task => taskRow(task, task.due ?
+        `${task.due < today && !task.done ? 'Overdue' : 'Due'} ${dateWith(new Date(task.due + 'T12:00:00'), {month: 'short', day: 'numeric'})}` : '')).join('') :
+        empty('No tasks yet', 'Add an assignment, exam or study task.')}</section>
       <section class="card">${cardHead('Subjects', button('Add subject', 'new-subject', {glyph: 'plus'}))}
         ${state.subjects.length ? state.subjects.map(subject => `<div class="item"><div class="item-main subject-name"><span class="subject-dot" style="--subject-color:${colors[subject.color] || colors.green}" aria-hidden="true"></span><h3>${html(subject.name)}</h3></div>
           ${button('Edit', 'edit-subject', {style: 'quiet', data: `data-id="${html(subject.id)}" aria-label="Edit subject ${html(subject.name)}"`})}</div>`).join('') : empty('No subjects yet', 'Add subjects to label timer sessions and time entries.')}</section></div>
@@ -644,19 +737,34 @@ function tick() {
     updateClocks();
   }
 }
+function plannerDateField(label, name, value, {required = false, disabled = false} = {}) {
+  const translated = formatNepali(nepaliDate(civilDay(value)));
+  return `<label>${label}<input type="date" name="${name}" data-planner-date value="${html(value)}"
+    aria-describedby="planner-date-nepali" ${required ? 'required' : ''} ${disabled ? 'disabled' : ''}></label>
+    <p id="planner-date-nepali" class="muted" lang="ne" ${translated ? '' : 'hidden'}>${translated}</p>`;
+}
+
 function edit(kind, item) {
   const colorsHTML = Object.keys(colors).map(color => `<option value="${color}" ${(item?.color ?? (kind === 'subject' ? 'green' : 'lilac')) === color ? 'selected' : ''}>${color[0].toUpperCase() + color.slice(1)}</option>`).join('');
-  const day = page === 'classes' ? selectedDay : localDay();
+  const calendarDay = page === 'calendar' ? (selectedCalendarDay ?? civilDay(dayInput())) : null;
+  const calendarDate = calendarDay === null ? '' : civilKey(calendarDay);
+  const day = calendarDay !== null ? (weekday(calendarDay) + 6) % 7 : page === 'classes' ? selectedDay : localDay();
+  const once = Boolean(item ? item.date : calendarDate);
   const daysHTML = weekdays.map((label, index) => `<option value="${index}" ${(item?.day ?? day) === index ? 'selected' : ''}>${label}</option>`).join('');
   const designs = {
     note: [item ? 'Edit note' : 'New note', `<label>Title<input name="title" maxlength="110" placeholder="e.g. Physics lab notes" value="${html(item?.title)}" required autofocus></label>
       <label>Note<textarea name="body" maxlength="30000" placeholder="Write your notes here…">${html(item?.body)}</textarea></label>`, 'Save note'],
     class: [item ? 'Edit class' : 'Add class', `<label>Class name<input name="name" maxlength="90" placeholder="e.g. Mathematics" value="${html(item?.name)}" required autofocus></label>
-      <div class="fields"><label>Day<select name="day">${daysHTML}</select></label><label>Color<select name="color">${colorsHTML}</select></label></div>
+      <div class="fields"><label>Schedule<select name="repeat" aria-label="Schedule" data-class-repeat><option value="weekly" ${once ? '' : 'selected'}>Weekly</option><option value="once" ${once ? 'selected' : ''}>One date</option></select></label>
+        <label>Color<select name="color">${colorsHTML}</select></label></div>
+      <label data-class-schedule="weekly" ${once ? 'hidden' : ''}>Day<select name="day" aria-label="Day" ${once ? 'disabled' : ''}>${daysHTML}</select></label>
+      <div class="calendar-date-field" data-class-schedule="once" ${once ? '' : 'hidden'}>${plannerDateField('Class date (AD)', 'date',
+        item?.date || calendarDate || dayInput(), {required: true, disabled: !once})}</div>
       <div class="fields"><label>Starts<input type="time" name="start" value="${html(item?.start ?? '09:00')}" required></label><label>Ends<input type="time" name="end" value="${html(item?.end ?? '10:00')}" required></label></div>
       <label>Room or location<input name="room" maxlength="90" placeholder="Optional" value="${html(item?.room)}"></label>`, 'Save class'],
     task: [item ? 'Edit task' : 'Add task', `<label>Task<input name="name" maxlength="120" value="${html(item?.name)}" required autofocus></label>
-      <label>Due date<input type="date" name="due" value="${html(item?.due)}"></label>`, 'Save task'],
+      <label>Type<select name="type" aria-label="Type"><option value="work">Work</option><option value="assignment" ${item?.type === 'assignment' ? 'selected' : ''}>Assignment</option></select></label>
+      ${plannerDateField('Due date', 'due', item ? item.due : calendarDate)}`, 'Save task'],
     habit: [item ? 'Edit habit' : 'Add habit', `<label>Habit<input name="name" maxlength="90" value="${html(item?.name)}" required autofocus></label>
       <label>Days per week<input type="number" name="target" min="1" max="7" value="${item?.target ?? 5}" required></label>`, 'Save habit'],
     subject: [item ? 'Edit subject' : 'Add subject', `<label>Subject name<input name="name" maxlength="60" value="${html(item?.name)}" required autofocus></label>
@@ -696,6 +804,7 @@ function formError(form, message) {
 function submitEdit(form) {
   const {kind, item} = editContext;
   const data = Object.fromEntries(new FormData(form));
+  let openCalendar = false;
   if (kind === 'note') {
     const title = data.title.trim();
     if (!title) return formError(form, 'Enter a title for your note.');
@@ -706,7 +815,15 @@ function submitEdit(form) {
     const name = data.name.trim();
     if (!name) return formError(form, 'Enter a class name.');
     if (data.start >= data.end) return formError(form, 'Choose an end time after the start time.');
-    const entry = {id: item?.id ?? id(), name, room: data.room.trim(), start: data.start, end: data.end, day: Number(data.day), color: data.color};
+    const singleDay = data.repeat === 'once' ? civilDay(data.date) : null;
+    if (data.repeat === 'once' && singleDay === null) return formError(form, 'Choose a valid class date.');
+    const entry = {id: item?.id ?? id(), name, room: data.room.trim(), start: data.start, end: data.end,
+      day: singleDay === null ? Number(data.day) : (weekday(singleDay) + 6) % 7, color: data.color};
+    if (singleDay !== null) {
+      entry.date = civilKey(singleDay);
+      selectedCalendarDay = singleDay;
+      openCalendar = page !== 'calendar';
+    }
     state.classes = [...state.classes.filter(other => other.id !== entry.id), entry];
     selectedDay = entry.day;
   }
@@ -723,8 +840,11 @@ function submitEdit(form) {
     if (!name) return formError(form, 'Enter a ' + kind + ' name.');
     const entryId = item?.id ?? id();
     if (kind === 'task') {
-      const entry = {id: entryId, name, due: data.due, done: item?.done ?? false};
+      const dueDay = civilDay(data.due);
+      if (data.due && dueDay === null) return formError(form, 'Choose a valid due date.');
+      const entry = {id: entryId, name, due: data.due, type: data.type === 'assignment' ? 'assignment' : 'work', done: item?.done ?? false};
       state.tasks = [...state.tasks.filter(other => other.id !== entryId), entry];
+      if (page === 'calendar' && dueDay !== null) selectedCalendarDay = dueDay;
     } else if (kind === 'habit') {
       const entry = {id: entryId, name, target: Number(data.target), days: item?.days ?? []};
       state.habits = [...state.habits.filter(other => other.id !== entryId), entry];
@@ -741,6 +861,7 @@ function submitEdit(form) {
   }
   closeDialog();
   changed({note: 'Note saved.', class: 'Class saved.', log: 'Study time saved.', task: 'Task saved.', habit: 'Habit saved.', subject: 'Subject saved.'}[kind]);
+  if (openCalendar) setPage('calendar');
 }
 
 function updateInstall() {
@@ -770,6 +891,12 @@ async function install() {
   </div>`);
 }
 
+function selectCalendarDay(day) {
+  selectedCalendarDay = day;
+  render();
+  $(`[data-action="calendar-day"][data-date="${day}"]`)?.focus({preventScroll: true});
+}
+
 document.addEventListener('click', event => {
   if (event.target.closest('[data-sign-out]')) {
     stopStudyPresence();
@@ -780,6 +907,18 @@ document.addEventListener('click', event => {
   const target = event.target.closest('[data-action]');
   if (!target) return;
   const {action, id: itemId, mode, index} = target.dataset;
+  if (action === 'calendar-mode') {
+    state.settings.calendarMode = mode;
+    if (storageKey) save();
+    render();
+    $(`[data-action="calendar-mode"][data-mode="${mode}"]`)?.focus({preventScroll: true});
+    return;
+  }
+  if (['calendar-day', 'calendar-today', 'calendar-previous', 'calendar-next'].includes(action)) {
+    const date = Number(target.dataset.date);
+    if (target.dataset.date && Number.isInteger(date)) selectCalendarDay(date);
+    return;
+  }
   if (action === 'new-note') edit('note');
   if (action === 'new-class') edit('class');
   if (action === 'new-log') edit('log');
@@ -911,6 +1050,12 @@ document.addEventListener('submit', event => {
 
 document.addEventListener('change', event => {
   const target = event.target;
+  if (target.matches('[data-class-repeat]')) {
+    for (const field of target.form.querySelectorAll('[data-class-schedule]')) {
+      field.hidden = field.dataset.classSchedule !== target.value;
+      field.querySelector('input, select').disabled = field.hidden;
+    }
+  }
   if (target.id === 'timer-subject') {
     state.timer.subject = subjectFrom(target.value, state.timer.subject);
     save();
@@ -929,9 +1074,22 @@ document.addEventListener('fullscreenchange', () => {
 });
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && main.classList.contains('timer-fullscreen')) void fullscreen(false);
+  const calendarDay = event.target.closest?.('[data-action="calendar-day"]');
+  const step = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7}[event.key];
+  if (!calendarDay || !step) return;
+  event.preventDefault();
+  const target = Number(calendarDay.dataset.date) + step;
+  if (civilDay(civilKey(target)) !== target || (state.settings.calendarMode === 'bs' &&
+      nepaliDate(Number(calendarDay.dataset.date)) && !nepaliDate(target))) return;
+  selectCalendarDay(target);
 });
 
 document.addEventListener('input', event => {
+  if (event.target.matches('[data-planner-date]')) {
+    const translation = $('#planner-date-nepali', dialog);
+    translation.textContent = formatNepali(nepaliDate(civilDay(event.target.value)));
+    translation.hidden = !translation.textContent;
+  }
   if (event.target.id === 'note-search') {
     search = event.target.value;
     $('#note-results').innerHTML = noteResults();
@@ -939,8 +1097,8 @@ document.addEventListener('input', event => {
 });
 
 $('#today-date').addEventListener('click', () => {
-  selectedDay = localDay();
-  setPage('classes');
+  selectedCalendarDay = civilDay(dayInput());
+  setPage('calendar');
 });
 
 window.addEventListener('hashchange', () => {
