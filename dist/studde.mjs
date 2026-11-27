@@ -410,6 +410,7 @@ function remaining(timer = state.timer, at = Date.now()) {
 }
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let glassOutline;
 let sandLevels;
 let hourglassFrame = 0;
 
@@ -442,7 +443,7 @@ function makeSandLevels() {
     }
     lower.push(pile);
   }
-  return {widths, upper, lower, capacity: Math.min(upper[134], lower[144])};
+  return {upper, lower, capacity: Math.min(upper[134], lower[144])};
 }
 
 function sandHeight(levels, volume) {
@@ -452,64 +453,84 @@ function sandHeight(levels, volume) {
 }
 
 function paintHourglass(canvas, progress, flowTime) {
-  const phase = flowTime === null || reducedMotion.matches ? 0 : Math.floor(flowTime * 12) / 12;
-  const frame = Math.round(progress * 10000) + '/' + (flowTime === null ? 'still' : phase);
+  const phase = reducedMotion.matches ? null : flowTime;
+  const frame = Math.round(progress * 10000) + '/' + (phase ?? 'still');
   if (canvas.dataset.frame === frame) return;
   const context = canvas.getContext('2d');
   if (!context) return;
+  glassOutline ??= new Path2D(
+    'M116 32 H268 C268 112 196 145 196 176 C196 207 268 240 268 320 H116 ' +
+    'C116 240 188 207 188 176 C188 145 116 112 116 32 Z'
+  );
   sandLevels ??= makeSandLevels();
   canvas.dataset.frame = frame;
   context.setTransform(2, 0, 0, 2, 0, 0);
   context.clearRect(0, 0, 384, 352);
-  context.font = '700 8.5px Consolas, "Liberation Mono", monospace';
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
+  context.fillStyle = '#f8f7fd';
+  context.fill(glassOutline);
 
-  const {widths, upper, lower, capacity} = sandLevels;
+  const {upper, lower, capacity} = sandLevels;
   const upperSurface = 176 - sandHeight(upper, (1 - progress) * capacity);
-  const funnel = Math.min(6, (176 - upperSurface) * .25);
   const peak = 320 - sandHeight(lower, progress * capacity);
-  const grainRows = new Set();
-  if (flowTime !== null) {
+  context.save();
+  context.clip(glassOutline);
+  context.fillStyle = '#806bd7';
+  if (progress < 1) {
+    const funnel = Math.min(6, (176 - upperSurface) * .25);
+    context.beginPath();
+    context.moveTo(116, upperSurface);
+    context.quadraticCurveTo(165, upperSurface, 192, upperSurface + funnel);
+    context.quadraticCurveTo(219, upperSurface, 268, upperSurface);
+    context.lineTo(268, 176);
+    context.lineTo(116, 176);
+    context.closePath();
+    context.fill();
+  }
+  if (progress > 0) {
+    context.beginPath();
+    context.moveTo(116, peak + 32);
+    context.quadraticCurveTo(174, peak + 8, 192, peak);
+    context.quadraticCurveTo(210, peak + 8, 268, peak + 32);
+    context.lineTo(268, 320);
+    context.lineTo(116, 320);
+    context.closePath();
+    context.fill();
+  }
+  if (phase !== null) {
+    context.fillStyle = '#5b44bd';
+    context.beginPath();
     for (let grain = 0; grain < 12; grain++) {
       const age = (grain * .055 + phase) % .66;
       const y = 176 + 26 * age + 310 * age ** 2;
-      if (y < peak) grainRows.add(Math.round((y - 15) / 7));
+      if (y >= peak) continue;
+      const x = 192 + Math.sin(grain * 2.4) * Math.min(3, age * 7);
+      context.moveTo(x + 1.15, y);
+      context.arc(x, y, 1.15, 0, 2 * Math.PI);
     }
+    context.fill();
   }
-  for (let row = 0, y = 15; y < 352; row += 1, y += 7) {
-    const radius = widths[Math.min(y - 32, 320 - y)];
-    const cap = row === 1 || row === 2 || row === 44 || row === 45;
-    for (let column = -30; column <= 30; column += 1) {
-      const x = 192 + column * 5.9;
-      const distance = Math.abs(x - 192);
-      let mark = '';
-      let ink = '#a6a3c2';
-      if (cap && distance <= 88) {
-        mark = distance > 80 ? '+' : (row === 1 || row === 45 ? '=' : '#');
-        ink = '#30256f';
-      } else if (radius !== undefined && Math.abs(distance - radius) < 3.5) {
-        mark = (column < 0) === (y < 176) ? '\\' : '/';
-        ink = '#5340b3';
-      } else if (column === 0 && grainRows.has(row)) {
-        mark = '*';
-        ink = '#4431ae';
-      } else if (radius !== undefined && distance < radius) {
-        const across = distance / 76;
-        const sand = y < 176
-          ? progress < 1 && y >= upperSurface + funnel * (1 - across ** 2)
-          : progress > 0 && y >= peak + 32 * across ** 1.3;
-        const texture = Math.abs(column * 17 + row * 13 + column * row) % 6;
-        mark = sand ? '.:+x*+'.at(texture) : (texture < 2 ? '.' : '');
-        if (sand) ink = texture < 3 ? '#6e5ac8' : '#4b32bd';
-      } else if (column % 5 === 0 && row % 4 === 0) {
-        mark = '.';
-      }
-      if (mark) {
-        context.fillStyle = ink;
-        context.fillText(mark, x, y);
-      }
-    }
+  context.restore();
+
+  context.strokeStyle = '#4d4281';
+  context.lineWidth = 2;
+  context.stroke(glassOutline);
+  context.strokeStyle = '#c7bee9';
+  context.lineWidth = 1.75;
+  context.lineCap = 'round';
+  context.beginPath();
+  context.moveTo(128, 47);
+  context.quadraticCurveTo(131, 80, 153, 107);
+  context.moveTo(231, 247);
+  context.quadraticCurveTo(252, 272, 255, 304);
+  context.stroke();
+
+  for (const y of [23, 320]) {
+    context.fillStyle = '#251b57';
+    context.beginPath();
+    context.roundRect(103, y, 178, 10, 2);
+    context.fill();
+    context.fillStyle = '#665a94';
+    context.fillRect(109, y + 2, 166, 1);
   }
 }
 
@@ -521,7 +542,7 @@ function animateHourglass(canvas) {
     const timer = state.timer;
     const left = remaining(timer);
     if (!canvas.isConnected || !timer.ends || !left || document.hidden || reducedMotion.matches) return;
-    if (at - lastFrame >= 83) {
+    if (at - lastFrame >= 32) {
       lastFrame = at;
       const elapsed = timer.duration - left;
       paintHourglass(canvas, elapsed / timer.duration, elapsed);
