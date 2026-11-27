@@ -1,19 +1,13 @@
 body:has(.book-cover:not([hidden])) { overflow: hidden; }
 
 .book-cover {
-  --cover-bg: #f5f5f8;
-  --cover-surface: #ececf4;
-  --cover-ink: #111b3d;
-  --cover-muted: #505975;
-  --cover-accent: #5039cf;
-  --cover-border: #767d98;
   --open-time: 860ms;
   position: fixed;
   inset: 0;
   z-index: 16;
   overflow: auto;
-  background: var(--cover-bg);
-  color: var(--cover-ink);
+  background: var(--bg);
+  color: var(--ink);
 }
 .book-grid {
   min-height: 100%;
@@ -28,7 +22,7 @@ body:has(.book-cover:not([hidden])) { overflow: hidden; }
 }
 .book-masthead {
   grid-column: 1 / -1;
-  border-block-end: 1px solid #c2c4d4;
+  border-block-end: 1px solid var(--line);
   padding: 24px 0 16px;
   font-size: 1.5rem;
   font-weight: 700;
@@ -37,7 +31,7 @@ body:has(.book-cover:not([hidden])) { overflow: hidden; }
 }
 .book-copy { grid-column: span 5; padding-block: 32px; }
 .book-copy h1 {
-  font-family: 'DM Sans', sans-serif;
+  font-family: var(--sans);
   font-size: clamp(2.75rem, 6.7vw, 6rem);
   font-weight: 700;
   letter-spacing: -.085em;
@@ -45,7 +39,7 @@ body:has(.book-cover:not([hidden])) { overflow: hidden; }
 }
 .book-copy p {
   margin-top: 24px;
-  color: var(--cover-muted);
+  color: var(--muted);
   font-size: clamp(1rem, 1.65vw, 1.25rem);
   line-height: 1.5;
 }
@@ -56,15 +50,15 @@ body:has(.book-cover:not([hidden])) { overflow: hidden; }
   justify-items: center;
   gap: 16px;
   margin-top: 32px;
-  color: var(--cover-accent);
+  color: var(--accent);
   -webkit-tap-highlight-color: transparent;
 }
-.book-entry:focus-visible { outline: 2px solid var(--cover-accent); outline-offset: 6px; }
+.book-entry:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
 .book-field {
   position: relative;
   display: block;
   width: 100%;
-  background: var(--cover-surface);
+  background: var(--surface);
 }
 .book-art { display: block; width: 100%; height: auto; aspect-ratio: 640 / 528; }
 .book-field::before, .book-field::after, .book-register::before, .book-register::after {
@@ -72,7 +66,7 @@ body:has(.book-cover:not([hidden])) { overflow: hidden; }
   display: block;
   width: 12px;
   height: 12px;
-  border: 0 solid var(--cover-border);
+  border: 0 solid var(--border);
   content: '';
   pointer-events: none;
 }
@@ -86,15 +80,15 @@ body:has(.book-cover:not([hidden])) { overflow: hidden; }
   align-items: center;
   gap: 16px;
   padding: 0 16px;
-  border: 1px solid var(--cover-border);
-  color: var(--cover-accent);
+  border: 1px solid var(--border);
+  color: var(--accent);
   font-weight: 700;
   transition: background-color 160ms ease-out, color 160ms ease-out, border-color 160ms ease-out;
 }
-.book-instruction span { font: 1rem Consolas, monospace; }
+.book-instruction span { font: 1rem var(--mono); }
 .book-entry:is(:hover, :focus-visible) .book-instruction {
-  border-color: var(--cover-accent);
-  background: var(--cover-accent);
+  border-color: var(--accent);
+  background: var(--accent);
   color: #fff;
 }
 .book-cover[data-opening] { animation: cover-reveal var(--open-time) ease-out both; pointer-events: none; }

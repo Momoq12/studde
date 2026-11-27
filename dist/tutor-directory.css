@@ -15,7 +15,7 @@
   margin-bottom: 16px;
   font-size: .925rem;
 }
-.tutor-notice.error { background: #f6e5e5; border-color: #87262d; color: #71242a; }
+.tutor-notice.error { background: #f6e5e9; border-color: var(--error); color: var(--error); }
 .tutor-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 224px); align-items: end; gap: 16px; margin-bottom: 16px; }
 .tutor-count { margin-bottom: 8px; font-size: .875rem; }
 .tutor-count:empty { margin: 0; }
@@ -32,23 +32,23 @@
 }
 .tutor-card:focus-within { border-bottom-color: var(--border); }
 .tutor-profile, .tutor-bio { min-width: 0; overflow-wrap: anywhere; }
-.tutor-profile h3 { font: 510 1.3rem/1.15 var(--display); letter-spacing: -.025em; }
+.tutor-profile h3 { font: 700 1.3rem/1.15 var(--sans); letter-spacing: -.035em; }
 .tutor-profile p, .tutor-bio { color: var(--muted); font-size: .9rem; }
 .tutor-profile p { margin-top: 4px; }
 .tutor-card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .tutor-card-bottom small { color: var(--muted); white-space: nowrap; display: block; }
 .tutor-card-bottom .tutor-time-status { white-space: normal; text-align: end; }
-.tutor-card-bottom strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tutor-card-bottom strong { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tutor-card-bottom .button { white-space: nowrap; }
 .tutor-booking-list { display: grid; }
 .tutor-booking-card { display: grid; gap: 8px 16px; grid-template-columns: minmax(0, 1fr) auto; align-items: start; padding: 16px 0; }
 .tutor-booking-card p { margin-top: 4px; font-size: .9rem; }
-.tutor-badge { display: inline-flex; align-items: center; justify-self: end; background: #dde6e0; color: var(--ink); padding: 4px 8px; font-weight: 650; font-size: .83rem; }
+.tutor-badge { display: inline-flex; align-items: center; justify-self: end; background: var(--wash); color: var(--ink); padding: 4px 8px; font-weight: 650; font-size: .83rem; }
 .tutor-badge.confirmed { background: #d6eadd; color: #174d35; }
 .tutor-badge.pending { background: #f2e9d4; color: #634e22; }
 .booking-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .tutor-booking-card .booking-actions { justify-content: flex-end; margin: 0; }
-.booking-reference { font-variant-numeric: tabular-nums; }
+.booking-reference { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .tutor-empty { display: grid; gap: 8px; justify-items: start; padding-bottom: 16px; }
 .tutor-teaching { display: grid; gap: 16px; margin-top: 24px; }
 .tutor-close { font-size: 1.4rem; min-width: 44px; }
@@ -63,7 +63,6 @@
   gap: 8px;
   min-height: 44px;
   border: 1px solid var(--border);
-  border-radius: 4px;
   padding: 8px 12px;
   cursor: pointer;
 }

@@ -6,7 +6,7 @@
 [data-rank-action='join'] { margin-block-start: 16px; }
 .rank-personal { display: flex; justify-content: space-between; align-items: end; gap: 16px; }
 .rank-personal h2 { font-size: clamp(2rem, 4vw, 3.5rem); }
-.rank-total { font-variant-numeric: tabular-nums; font-size: clamp(1.25rem, 2.75vw, 2rem); line-height: 1.2; white-space: nowrap; }
+.rank-total { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: clamp(1.25rem, 2.75vw, 2rem); line-height: 1.2; white-space: nowrap; }
 [data-rank-profile] .rank-hour { margin-block: 24px 12px; }
 .rank-hour label { display: flex; justify-content: space-between; gap: 8px; }
 .rank-hour label span { color: var(--muted); font-variant-numeric: tabular-nums; }

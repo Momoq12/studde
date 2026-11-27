@@ -9,7 +9,7 @@
 .account-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .account-role-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(112px, 168px); gap: 12px; align-items: end; }
 .account-role-status { color: var(--accent); overflow-wrap: anywhere; }
-.account-role-status.form-error { color: #87262d; }
+.account-role-status.form-error { color: var(--error); }
 .account-role-table { width: 100%; border-collapse: collapse; text-align: start; table-layout: fixed; }
 .account-role-table th, .account-role-table td { border-block-start: 1px solid var(--line); padding: 8px 8px 8px 0; text-align: start; overflow-wrap: anywhere; }
 .account-role-table th { font-size: .875rem; color: var(--muted); }
