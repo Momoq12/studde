@@ -48,6 +48,7 @@ const colors = {lilac: '#7a6b8f', green: '#438262', blue: '#4b7185', coral: '#a2
 const mobileLabels = {overview: 'Home', focus: 'Focus', time: 'Time', groups: 'Groups'};
 const base = {
   notes: [], classes: [], logs: [], subjects: [], tasks: [], habits: [],
+  calendarColors: {},
   settings: {focus: 25, short: 5, long: 15, countdown: 45, autoBreaks: false, weeklyMinutes: 0, calendarMode: 'ad'},
   timer: {mode: 'focus', duration: 1500, left: 1500, ends: null, id: null, started: null, finished: false, subject: null},
   watch: {started: null, label: '', subject: null},
@@ -303,6 +304,13 @@ function subjectFrom(subjectId, previous) {
 }
 
 const taskType = task => task.type === 'assignment' ? 'Assignment' : 'Work';
+const validDayColor = color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
+
+function dayColorInk(color) {
+  const channels = [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16) / 255);
+  const [red, green, blue] = channels.map(channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4);
+  return .2126 * red + .7152 * green + .0722 * blue > .179 ? '#000' : '#fff';
+}
 
 function taskRow(task, detail = '') {
   return `<div class="item">
@@ -332,6 +340,8 @@ function calendar(now) {
     const day = month.start + index;
     const date = civilKey(day);
     const {classes, tasks} = getEntries(day);
+    const customColor = state.calendarColors?.[date];
+    const colored = validDayColor(customColor);
     const nepali = nepaliDate(day);
     const adDate = Number(date.slice(-2));
     const bsDate = nepali ? nepaliDigits(nepali.date) : '';
@@ -340,7 +350,8 @@ function calendar(now) {
     const titles = [...tasks.map(task => task.name), ...classes.map(item => item.name)];
     const countLabel = counts.filter(([, count]) => count).map(([kind, count]) =>
       `${count} ${kind}${count > 1 && kind === 'class' ? 'es' : count > 1 && kind === 'assignment' ? 's' : ''}`).join(', ');
-    return `<button class="calendar-day" type="button" data-action="calendar-day" data-date="${day}" tabindex="${day === selected ? 0 : -1}"
+    return `<button class="calendar-day${colored ? ' is-colored' : ''}" type="button" data-action="calendar-day" data-date="${day}" tabindex="${day === selected ? 0 : -1}"
+      ${colored ? `style="--day-color:${customColor};--day-ink:${dayColorInk(customColor)}"` : ''}
       aria-pressed="${day === selected}" ${day === today ? 'aria-current="date"' : ''}
       aria-label="${formatEnglish(day)}${countLabel ? ', ' + countLabel : ''}" ${titles.length ? `title="${html(titles.join('\n'))}"` : ''}>
       <span class="calendar-number" aria-hidden="true">${mode === 'bs' ? `<b lang="ne">${bsDate}</b><small>${adDate}</small>` :
@@ -351,6 +362,9 @@ function calendar(now) {
   }).join('');
   const agenda = getEntries(selected);
   const hasItems = agenda.classes.length || agenda.tasks.length;
+  const selectedDate = civilKey(selected);
+  const selectedColor = state.calendarColors?.[selectedDate];
+  const hasColor = validDayColor(selectedColor);
   return heading('Calendar', 'See your classes, assignments and work by date.',
     `<div class="calendar-links">${link('Study planner', 'planner')}${link('Class timetable', 'classes')}</div>`) +
     `<div class="split calendar-layout"><section class="calendar-month" aria-labelledby="calendar-month-title">
@@ -377,6 +391,10 @@ function calendar(now) {
       <div class="calendar-links">
         ${button('Add class', 'new-class', {glyph: 'plus'})}
         ${button('Add task', 'new-task', {glyph: 'plus', style: 'primary'})}
+      </div>
+      <div class="calendar-day-colors">
+        <label class="calendar-color-label">Day color<input type="color" data-calendar-color="${selectedDate}" value="${hasColor ? selectedColor : '#ececf4'}"></label>
+        ${hasColor ? button('Reset color', 'calendar-clear-color', {style: 'quiet', data: `data-date="${selectedDate}"`}) : ''}
       </div>
       ${hasItems ? `<div class="calendar-agenda-items">
         ${agenda.classes.map(item => classRow(item)).join('')}${agenda.tasks.map(task => taskRow(task)).join('')}</div>` :
@@ -914,6 +932,12 @@ document.addEventListener('click', event => {
     $(`[data-action="calendar-mode"][data-mode="${mode}"]`)?.focus({preventScroll: true});
     return;
   }
+  if (action === 'calendar-clear-color') {
+    delete state.calendarColors[target.dataset.date];
+    changed('Day color reset.');
+    $('[data-calendar-color]')?.focus({preventScroll: true});
+    return;
+  }
   if (['calendar-day', 'calendar-previous', 'calendar-next'].includes(action)) {
     const date = Number(target.dataset.date);
     if (target.dataset.date && Number.isInteger(date)) selectCalendarDay(date, action === 'calendar-day' ? undefined : action);
@@ -1050,6 +1074,14 @@ document.addEventListener('submit', event => {
 
 document.addEventListener('change', event => {
   const target = event.target;
+  const calendarDate = target.dataset.calendarColor;
+  if (calendarDate && civilDay(calendarDate) !== null && validDayColor(target.value)) {
+    state.calendarColors ??= {};
+    state.calendarColors[calendarDate] = target.value;
+    changed('Day color saved.');
+    $('[data-calendar-color]')?.focus({preventScroll: true});
+    return;
+  }
   if (target.matches('[data-class-repeat]')) {
     for (const field of target.form.querySelectorAll('[data-class-schedule]')) {
       field.hidden = field.dataset.classSchedule !== target.value;
