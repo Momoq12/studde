@@ -22,7 +22,9 @@ const paths = {
   pause: '<path d="M9 5v14m6-14v14"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   download: '<path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/>',
-  edit: '<path d="m13 6 5 5M5 19l4-.8L20 7l-3-3L6 15z"/>'
+  edit: '<path d="m13 6 5 5M5 19l4-.8L20 7l-3-3L6 15z"/>',
+  arrowLeft: '<path d="M19 12H5m6-6-6 6 6 6"/>',
+  arrowRight: '<path d="M5 12h14m-6-6 6 6-6 6"/>'
 };
 const icon = name => '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths[name] + '</svg>';
 const sections = {
@@ -352,18 +354,15 @@ function calendar(now) {
   return heading('Calendar', 'See your classes, assignments and work by date.',
     `<div class="calendar-links">${link('Study planner', 'planner')}${link('Class timetable', 'classes')}</div>`) +
     `<div class="split calendar-layout"><section class="calendar-month" aria-labelledby="calendar-month-title">
-      <div class="calendar-tools">
-        <div class="calendar-modes" role="group" aria-label="Calendar system">
-          ${button('English (AD)', 'calendar-mode', {data: `data-mode="ad" aria-pressed="${mode === 'ad'}"`})}
-          ${button('Nepali (BS)', 'calendar-mode', {data: `data-mode="bs" aria-pressed="${mode === 'bs'}"`, disabled: !bs})}
-        </div>
-        <div class="calendar-navigation" role="group" aria-label="Month navigation">
-          ${button('Previous', 'calendar-previous', {data: `data-date="${month.previous ?? ''}" aria-label="Previous month"`, disabled: month.previous === undefined})}
-          ${button('Today', 'calendar-today', {data: `data-date="${today}"`})}
-          ${button('Next', 'calendar-next', {data: `data-date="${month.next ?? ''}" aria-label="Next month"`, disabled: month.next === undefined})}
-        </div>
+      <div class="calendar-modes" role="group" aria-label="Calendar system">
+        ${button('English (AD)', 'calendar-mode', {data: `data-mode="ad" aria-pressed="${mode === 'ad'}"`})}
+        ${button('Nepali (BS)', 'calendar-mode', {data: `data-mode="bs" aria-pressed="${mode === 'bs'}"`, disabled: !bs})}
       </div>
-      <h2 id="calendar-month-title" ${mode === 'bs' ? 'lang="ne"' : ''}>${month.title}</h2>
+      <div class="calendar-navigation" role="group" aria-label="Month navigation">
+        ${button('', 'calendar-previous', {glyph: 'arrowLeft', data: `data-date="${month.previous ?? ''}" aria-label="Previous month" aria-describedby="calendar-month-title"`, disabled: month.previous === undefined})}
+        <h2 id="calendar-month-title" ${mode === 'bs' ? 'lang="ne"' : ''}>${month.title}</h2>
+        ${button('', 'calendar-next', {glyph: 'arrowRight', data: `data-date="${month.next ?? ''}" aria-label="Next month" aria-describedby="calendar-month-title"`, disabled: month.next === undefined})}
+      </div>
       <p class="calendar-range" ${mode === 'ad' && month.range ? 'lang="ne"' : ''}>${month.range || 'Nepali dates are available from 2000 to 2090 BS.'}</p>
       <div class="calendar-weekdays" aria-hidden="true" ${mode === 'bs' ? 'lang="ne"' : ''}>${calendarWeekdays[mode].map(label => `<span>${label}</span>`).join('')}</div>
       <div class="calendar-grid" role="group" aria-labelledby="calendar-month-title" aria-describedby="calendar-day-keys"
@@ -891,10 +890,11 @@ async function install() {
   </div>`);
 }
 
-function selectCalendarDay(day) {
+function selectCalendarDay(day, monthAction) {
   selectedCalendarDay = day;
   render();
-  $(`[data-action="calendar-day"][data-date="${day}"]`)?.focus({preventScroll: true});
+  const monthButton = monthAction && $(`[data-action="${monthAction}"]:not(:disabled)`);
+  (monthButton || $(`[data-action="calendar-day"][data-date="${day}"]`))?.focus({preventScroll: true});
 }
 
 document.addEventListener('click', event => {
@@ -914,9 +914,9 @@ document.addEventListener('click', event => {
     $(`[data-action="calendar-mode"][data-mode="${mode}"]`)?.focus({preventScroll: true});
     return;
   }
-  if (['calendar-day', 'calendar-today', 'calendar-previous', 'calendar-next'].includes(action)) {
+  if (['calendar-day', 'calendar-previous', 'calendar-next'].includes(action)) {
     const date = Number(target.dataset.date);
-    if (target.dataset.date && Number.isInteger(date)) selectCalendarDay(date);
+    if (target.dataset.date && Number.isInteger(date)) selectCalendarDay(date, action === 'calendar-day' ? undefined : action);
     return;
   }
   if (action === 'new-note') edit('note');
