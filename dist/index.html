@@ -22,23 +22,21 @@
   <script type="module" src="studde.mjs"></script>
 </head>
 <body>
-  <section class="book-cover" aria-label="Open Studde" hidden>
-    <a class="book-entry" href="#overview" aria-label="Open Studde planner">
-      <span class="book-object" aria-hidden="true">
-        <span class="book-back"></span>
-        <span class="book-block"></span>
-        <span class="book-leaf"><span>Studde</span><span>Study planner</span></span>
-        <span class="book-lid">
-          <span class="book-front">
-            <span class="book-brand">Studde</span>
-            <span class="book-edition">Study planner</span>
-            <span class="book-rule"></span>
-          </span>
-          <span class="book-inside"></span>
+  <section class="book-cover" aria-labelledby="cover-title" hidden>
+    <div class="book-grid">
+      <header class="book-masthead">Studde</header>
+      <div class="book-copy">
+        <h1 id="cover-title">Your study<br>planner.</h1>
+        <p>Notes, classes and focus sessions<br class="book-copy-break"> in one place.</p>
+      </div>
+      <a class="book-entry" href="#overview" aria-label="Open Studde planner">
+        <span class="book-field" aria-hidden="true">
+          <canvas class="book-art" width="640" height="528"></canvas>
+          <span class="book-register"></span>
         </span>
-      </span>
-      <span class="book-instruction">Open planner</span>
-    </a>
+        <span class="book-instruction">Open planner <span aria-hidden="true">↵</span></span>
+      </a>
+    </div>
   </section>
   <div class="shell">
     <a class="skip" href="#main">Skip to content</a>
